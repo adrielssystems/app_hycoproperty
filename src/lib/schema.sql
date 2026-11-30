@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS properties (
   total_units INT DEFAULT 0,
   available_units INT DEFAULT 0,
   occupancy_rate NUMERIC(5, 2) DEFAULT 0.0,
+  property_insurance_expiration DATE,
+  property_insurer VARCHAR(150),
+  property_policy_number VARCHAR(100),
   image_url TEXT,
   video_url TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
@@ -50,6 +53,7 @@ CREATE TABLE IF NOT EXISTS invoices (
   suite_reference VARCHAR(50) NOT NULL,
   base_rent NUMERIC(10, 2) DEFAULT 0,
   cam_amount NUMERIC(10, 2) DEFAULT 0,
+  other_income NUMERIC(10, 2) DEFAULT 0,
   amount NUMERIC(10, 2) NOT NULL,
   due_date DATE NOT NULL,
   status VARCHAR(50) DEFAULT 'PENDING', -- 'PAID', 'PENDING', 'OVERDUE', 'VOIDED'
@@ -70,6 +74,65 @@ CREATE TABLE IF NOT EXISTS maintenance_tickets (
   status VARCHAR(50) DEFAULT 'RECEIVED', -- 'RECEIVED', 'IN_REVIEW', 'ASSIGNED', 'RESOLVED'
   assigned_technician VARCHAR(150),
   description TEXT NOT NULL,
+  due_date DATE,
+  estimated_cost NUMERIC(10, 2) DEFAULT 0,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tenants & Leases (Commercial & Residential Lease Records, COI, Rent Increases & Security Deposits)
+CREATE TABLE IF NOT EXISTS tenants (
+  id SERIAL PRIMARY KEY,
+  name VARCHAR(150) NOT NULL,
+  company VARCHAR(150),
+  email VARCHAR(150),
+  phone VARCHAR(50),
+  property_id INT REFERENCES properties(id) ON DELETE SET NULL,
+  property_name VARCHAR(150),
+  suite_number VARCHAR(50),
+  monthly_rent NUMERIC(10, 2) DEFAULT 0,
+  cam_monthly NUMERIC(10, 2) DEFAULT 0,
+  security_deposit NUMERIC(10, 2) DEFAULT 0,
+  lease_start DATE,
+  lease_end DATE,
+  next_rent_increase_date DATE,
+  rent_increase_pct NUMERIC(5, 2) DEFAULT 3.0,
+  coi_expiration_date DATE,
+  coi_insurer VARCHAR(150),
+  move_in_date DATE,
+  move_out_date DATE,
+  lease_status VARCHAR(50) DEFAULT 'ACTIVE', -- 'ACTIVE', 'PENDING_SIGNATURE', 'EXPIRING', 'EXPIRED'
+  qbo_customer_id VARCHAR(100),
+  status VARCHAR(50) DEFAULT 'ACTIVE',
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- City Violations & Compliance Deadlines
+CREATE TABLE IF NOT EXISTS compliance_items (
+  id SERIAL PRIMARY KEY,
+  property_id INT REFERENCES properties(id) ON DELETE CASCADE,
+  item_type VARCHAR(50) DEFAULT 'CITY_VIOLATION', -- 'CITY_VIOLATION', 'COMPLIANCE_DEADLINE', 'INSPECTION'
+  title VARCHAR(200) NOT NULL,
+  authority VARCHAR(150),
+  due_date DATE NOT NULL,
+  fine_amount NUMERIC(10, 2) DEFAULT 0,
+  status VARCHAR(50) DEFAULT 'OPEN', -- 'OPEN', 'IN_PROGRESS', 'RESOLVED'
+  notes TEXT,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Leasing & Availability Commercial Pipeline
+CREATE TABLE IF NOT EXISTS leasing_pipeline (
+  id SERIAL PRIMARY KEY,
+  property_id INT REFERENCES properties(id) ON DELETE CASCADE,
+  unit_id INT REFERENCES units(id) ON DELETE SET NULL,
+  prospect_name VARCHAR(150) NOT NULL,
+  company_name VARCHAR(150),
+  email VARCHAR(150),
+  phone VARCHAR(50),
+  stage VARCHAR(50) DEFAULT 'PROSPECT', -- 'PROSPECT', 'PROPOSAL_SENT', 'PENDING_SIGNATURE', 'UPCOMING_OCCUPANCY'
+  proposed_rent NUMERIC(10, 2) DEFAULT 0,
+  target_move_in DATE,
+  notes TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 

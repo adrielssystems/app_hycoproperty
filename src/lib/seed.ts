@@ -17,13 +17,29 @@ export async function initAndSeedDatabase() {
     await pool.query(`
       ALTER TABLE users ADD COLUMN IF NOT EXISTS allowed_sections TEXT DEFAULT 'overview,properties,tenants,billing,maintenance';
       ALTER TABLE properties ADD COLUMN IF NOT EXISTS legal_name VARCHAR(255);
+      ALTER TABLE properties ADD COLUMN IF NOT EXISTS property_insurance_expiration DATE;
+      ALTER TABLE properties ADD COLUMN IF NOT EXISTS property_insurer VARCHAR(150);
+      ALTER TABLE properties ADD COLUMN IF NOT EXISTS property_policy_number VARCHAR(100);
       ALTER TABLE invoices ADD COLUMN IF NOT EXISTS qbo_sync_token VARCHAR(50);
       ALTER TABLE invoices ADD COLUMN IF NOT EXISTS qbo_customer_id VARCHAR(100);
       ALTER TABLE invoices ADD COLUMN IF NOT EXISTS qbo_payment_id VARCHAR(100);
       ALTER TABLE invoices ADD COLUMN IF NOT EXISTS base_rent NUMERIC(10, 2) DEFAULT 0;
       ALTER TABLE invoices ADD COLUMN IF NOT EXISTS cam_amount NUMERIC(10, 2) DEFAULT 0;
+      ALTER TABLE invoices ADD COLUMN IF NOT EXISTS other_income NUMERIC(10, 2) DEFAULT 0;
       ALTER TABLE invoices ADD COLUMN IF NOT EXISTS notes TEXT;
       ALTER TABLE invoices ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+      ALTER TABLE maintenance_tickets ADD COLUMN IF NOT EXISTS due_date DATE;
+      ALTER TABLE maintenance_tickets ADD COLUMN IF NOT EXISTS estimated_cost NUMERIC(10, 2) DEFAULT 0;
+      ALTER TABLE tenants ADD COLUMN IF NOT EXISTS property_id INT REFERENCES properties(id) ON DELETE SET NULL;
+      ALTER TABLE tenants ADD COLUMN IF NOT EXISTS cam_monthly NUMERIC(10, 2) DEFAULT 0;
+      ALTER TABLE tenants ADD COLUMN IF NOT EXISTS security_deposit NUMERIC(10, 2) DEFAULT 0;
+      ALTER TABLE tenants ADD COLUMN IF NOT EXISTS next_rent_increase_date DATE;
+      ALTER TABLE tenants ADD COLUMN IF NOT EXISTS rent_increase_pct NUMERIC(5, 2) DEFAULT 3.0;
+      ALTER TABLE tenants ADD COLUMN IF NOT EXISTS coi_expiration_date DATE;
+      ALTER TABLE tenants ADD COLUMN IF NOT EXISTS coi_insurer VARCHAR(150);
+      ALTER TABLE tenants ADD COLUMN IF NOT EXISTS move_in_date DATE;
+      ALTER TABLE tenants ADD COLUMN IF NOT EXISTS move_out_date DATE;
+      ALTER TABLE tenants ADD COLUMN IF NOT EXISTS lease_status VARCHAR(50) DEFAULT 'ACTIVE';
       CREATE TABLE IF NOT EXISTS property_dvr_configs (
         id SERIAL PRIMARY KEY,
         property_id INT UNIQUE REFERENCES properties(id) ON DELETE CASCADE,
