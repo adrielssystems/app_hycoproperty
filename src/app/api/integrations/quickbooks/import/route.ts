@@ -62,6 +62,9 @@ function classifyAccountDefault(accountName: string): {
 async function ensureImportTablesAndColumns() {
   const pool = getDbPool();
   await pool.query(`
+    ALTER TABLE properties ADD COLUMN IF NOT EXISTS qbo_customer_id VARCHAR(100);
+    ALTER TABLE properties ADD COLUMN IF NOT EXISTS qbo_class_id VARCHAR(100);
+    ALTER TABLE units ADD COLUMN IF NOT EXISTS qbo_subcustomer_id VARCHAR(100);
     ALTER TABLE invoices ADD COLUMN IF NOT EXISTS qbo_sync_token VARCHAR(50);
     ALTER TABLE invoices ADD COLUMN IF NOT EXISTS qbo_customer_id VARCHAR(100);
     ALTER TABLE invoices ADD COLUMN IF NOT EXISTS qbo_payment_id VARCHAR(100);
@@ -130,6 +133,8 @@ export async function GET() {
     const totalExpensesAmt = expenses.reduce((sum, e) => sum + e.amount, 0);
     const totalInvoicesAmt = invoices.reduce((sum, i) => sum + i.totalAmt, 0);
     const paidInvoicesCount = invoices.filter((i) => i.status === 'PAID').length;
+    const parentCustomers = customers.filter((c) => !c.isSubCustomer);
+    const subCustomers = customers.filter((c) => c.isSubCustomer);
 
     return NextResponse.json({
       success: true,
@@ -147,6 +152,8 @@ export async function GET() {
         invoices_open: invoices.length - paidInvoicesCount,
         invoices_amount: Number(totalInvoicesAmt.toFixed(2)),
         customers_total: customers.length,
+        parent_customers_total: parentCustomers.length,
+        sub_customers_total: subCustomers.length,
         property_refs_total: propertyRefs.length,
       },
       preview: {
@@ -211,6 +218,7 @@ export async function POST(request: NextRequest) {
 
     const stats = {
       properties_imported: 0,
+      units_imported: 0,
       accounts_synced: 0,
       expenses_imported: 0,
       expenses_updated: 0,
@@ -219,27 +227,112 @@ export async function POST(request: NextRequest) {
       invoices_updated: 0,
     };
 
-    // Load current properties map (lowercase name -> id)
-    const propRes = await pool.query(`SELECT id, name FROM properties ORDER BY id ASC`);
+    // Load current properties map (lowercase name -> id & qbo_customer_id -> id)
+    const propRes = await pool.query(
+      `SELECT id, name, qbo_customer_id, qbo_class_id FROM properties ORDER BY id ASC`
+    );
     const propertyNameToId = new Map<string, number>();
+    const propertyQboCustToId = new Map<string, number>();
     for (const p of propRes.rows) {
       propertyNameToId.set(String(p.name).toLowerCase(), Number(p.id));
+      if (p.qbo_customer_id) {
+        propertyQboCustToId.set(String(p.qbo_customer_id), Number(p.id));
+      }
     }
 
-    // 1. Optional: Import QBO Classes / Locations as Properties
+    // 1. HYCO QBO Hierarchy Sync: Classes + Parent Customers (Properties) -> Sub-Customers (Units)
     if (importClassesAsProperties) {
-      const refs = await fetchQuickBooksClassesAndLocations(tokens);
-      for (const ref of refs) {
-        const key = ref.name.trim().toLowerCase();
-        if (!propertyNameToId.has(key)) {
+      const [classes, qboCustomers] = await Promise.all([
+        fetchQuickBooksClassesAndLocations(tokens),
+        fetchQuickBooksCustomers(tokens),
+      ]);
+
+      // Map QBO Class name (lowercase) -> QBO Class ID
+      const classByName = new Map<string, string>();
+      for (const cls of classes) {
+        classByName.set(cls.name.trim().toLowerCase(), cls.id);
+      }
+
+      // First: Sync QBO Classes as Properties (or attach qbo_class_id to matching existing Properties)
+      for (const cls of classes) {
+        const key = cls.name.trim().toLowerCase();
+        const existingId = propertyNameToId.get(key);
+        if (existingId) {
+          await pool.query(`UPDATE properties SET qbo_class_id = $1 WHERE id = $2`, [
+            cls.id,
+            existingId,
+          ]);
+        } else {
           const inserted = await pool.query(
-            `INSERT INTO properties (name, type, address, total_units, available_units, occupancy_rate)
-             VALUES ($1, 'Commercial', 'Imported from QuickBooks Online', 0, 0, 0)
+            `INSERT INTO properties (name, type, address, total_units, available_units, occupancy_rate, qbo_class_id)
+             VALUES ($1, 'Commercial', 'Imported from QuickBooks Online', 0, 0, 0, $2)
              RETURNING id`,
-            [ref.name.trim()]
+            [cls.name.trim(), cls.id]
           );
           propertyNameToId.set(key, Number(inserted.rows[0].id));
           stats.properties_imported++;
+        }
+      }
+
+      // Second: Sync Parent Customers (that have Sub-Customers) -> Properties
+      const subCustomers = qboCustomers.filter((c) => c.isSubCustomer && c.parentId);
+      const parentIdsWithSubs = new Set(subCustomers.map((s) => String(s.parentId)));
+
+      for (const parent of qboCustomers.filter((c) => !c.isSubCustomer && parentIdsWithSubs.has(c.id))) {
+        const key = parent.displayName.trim().toLowerCase();
+        const matchedClassId = classByName.get(key) || null;
+        let propId = propertyQboCustToId.get(parent.id) || propertyNameToId.get(key);
+
+        if (propId) {
+          await pool.query(
+            `UPDATE properties
+             SET qbo_customer_id = $1,
+                 qbo_class_id = COALESCE($2, qbo_class_id)
+             WHERE id = $3`,
+            [parent.id, matchedClassId, propId]
+          );
+        } else {
+          const inserted = await pool.query(
+            `INSERT INTO properties (name, type, address, total_units, available_units, occupancy_rate, qbo_customer_id, qbo_class_id)
+             VALUES ($1, 'Commercial', 'Imported from QuickBooks Online', 0, 0, 0, $2, $3)
+             RETURNING id`,
+            [parent.displayName.trim(), parent.id, matchedClassId]
+          );
+          propId = Number(inserted.rows[0].id);
+          stats.properties_imported++;
+        }
+
+        propertyNameToId.set(key, propId);
+        propertyQboCustToId.set(parent.id, propId);
+      }
+
+      // Third: Sync Sub-Customers -> Units under their Parent Property
+      for (const sub of subCustomers) {
+        const parentPropId =
+          (sub.parentId ? propertyQboCustToId.get(sub.parentId) : undefined) ||
+          (sub.parentName ? propertyNameToId.get(sub.parentName.trim().toLowerCase()) : undefined);
+
+        if (!parentPropId) continue;
+
+        const existingUnit = await pool.query(
+          `SELECT id FROM units
+           WHERE qbo_subcustomer_id = $1 OR (property_id = $2 AND LOWER(unit_number) = LOWER($3))
+           LIMIT 1`,
+          [sub.id, parentPropId, sub.displayName.trim()]
+        );
+
+        if (existingUnit.rows.length > 0) {
+          await pool.query(`UPDATE units SET qbo_subcustomer_id = $1 WHERE id = $2`, [
+            sub.id,
+            existingUnit.rows[0].id,
+          ]);
+        } else {
+          await pool.query(
+            `INSERT INTO units (property_id, unit_number, unit_type, area_sqft, rent_price, status, floor, qbo_subcustomer_id)
+             VALUES ($1, $2, 'Commercial Suite', 0, 0, 'OCCUPIED', 1, $3)`,
+            [parentPropId, sub.displayName.trim().slice(0, 50), sub.id]
+          );
+          stats.units_imported++;
         }
       }
     }
@@ -314,8 +407,8 @@ export async function POST(request: NextRequest) {
           mappingByName.set(exp.accountName.toLowerCase(), mappingId);
         }
 
-        // Resolve target Property via QBO Class/Department name or fallback to defaultPropertyId
-        const refTag = (exp.className || exp.departmentName || '').trim().toLowerCase();
+        // Resolve target Property strictly via QBO ClassRef (HYCO uses Classes, not Locations)
+        const refTag = (exp.className || '').trim().toLowerCase();
         let targetPropertyId = defaultPropertyId;
         if (refTag) {
           for (const [propName, propId] of propertyNameToId.entries()) {

@@ -20,6 +20,9 @@ export async function initAndSeedDatabase() {
       ALTER TABLE properties ADD COLUMN IF NOT EXISTS property_insurance_expiration DATE;
       ALTER TABLE properties ADD COLUMN IF NOT EXISTS property_insurer VARCHAR(150);
       ALTER TABLE properties ADD COLUMN IF NOT EXISTS property_policy_number VARCHAR(100);
+      ALTER TABLE properties ADD COLUMN IF NOT EXISTS qbo_customer_id VARCHAR(100);
+      ALTER TABLE properties ADD COLUMN IF NOT EXISTS qbo_class_id VARCHAR(100);
+      ALTER TABLE units ADD COLUMN IF NOT EXISTS qbo_subcustomer_id VARCHAR(100);
       ALTER TABLE invoices ADD COLUMN IF NOT EXISTS qbo_sync_token VARCHAR(50);
       ALTER TABLE invoices ADD COLUMN IF NOT EXISTS qbo_customer_id VARCHAR(100);
       ALTER TABLE invoices ADD COLUMN IF NOT EXISTS qbo_payment_id VARCHAR(100);

@@ -27,6 +27,8 @@ interface PreviewSummary {
   invoices_open: number;
   invoices_amount: number;
   customers_total: number;
+  parent_customers_total?: number;
+  sub_customers_total?: number;
   property_refs_total: number;
 }
 
@@ -152,6 +154,7 @@ export const QboImportPanel: React.FC = () => {
       }
       if (s.customers_synced > 0) parts.push(`${s.customers_synced} customers`);
       if (s.properties_imported > 0) parts.push(`${s.properties_imported} properties`);
+      if (s.units_imported > 0) parts.push(`${s.units_imported} units`);
 
       toastSuccess(
         parts.length > 0
@@ -271,12 +274,14 @@ export const QboImportPanel: React.FC = () => {
             <div className="p-3.5 rounded-xl bg-[#070D18]/80 border border-white/[0.06]">
               <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-white/60">
                 <Building2 size={11} className="text-[#F3D270]" />
-                <span>Classes / Locs</span>
+                <span>QBO Classes</span>
               </div>
               <div className="text-lg font-extrabold font-mono text-white mt-1">
                 {previewData.summary.property_refs_total}
               </div>
-              <div className="text-[10px] text-white/40">Property tags</div>
+              <div className="text-[10px] text-white/40">
+                {previewData.summary.sub_customers_total ?? 0} sub-customers (units)
+              </div>
             </div>
           </div>
 
@@ -345,8 +350,10 @@ export const QboImportPanel: React.FC = () => {
                   className="accent-[#D4AF37] w-4 h-4 cursor-pointer"
                 />
                 <div>
-                  <span className="font-bold text-white block">Classes / Locations</span>
-                  <span className="text-[10px] text-white/45">Import QBO property tags</span>
+                  <span className="font-bold text-white block">Classes & Property Hierarchy</span>
+                  <span className="text-[10px] text-white/45">
+                    Parent → Properties · Sub-Customers → Units
+                  </span>
                 </div>
               </label>
             </div>

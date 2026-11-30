@@ -561,6 +561,9 @@ export interface QboInvoicePayload {
   tenantName: string;
   tenantEmail?: string;
   suiteReference: string;
+  propertyName?: string;
+  qboClassId?: string;
+  qboClassName?: string;
   baseRent: number;
   camAmount: number;
   dueDate: string; // YYYY-MM-DD
@@ -686,6 +689,124 @@ export async function ensureQuickBooksCustomer(
 }
 
 /**
+ * Extracts a property name from a suiteReference like "Suite 200 (7898 Zionsville Rd)"
+ * when propertyName is not explicitly passed.
+ */
+function inferPropertyNameFromSuite(suiteReference: string): string | null {
+  const match = suiteReference.match(/\(([^)]+)\)/);
+  return match && match[1] ? match[1].trim() : null;
+}
+
+/**
+ * Resolves HYCO's confirmed QBO hierarchy:
+ * - Parent Customer = Property
+ * - Sub-Customer (Job = true, ParentRef = Property Customer) = Unit / Suite
+ * Falls back cleanly to a standard Customer if no property context is present.
+ */
+export async function ensureQuickBooksPropertyUnitHierarchy(
+  tokens: QuickBooksTokenData,
+  input: {
+    propertyName?: string | null;
+    unitLabel: string;
+    email?: string;
+  }
+): Promise<{ id: string; displayName: string; parentPropertyCustomerId?: string }> {
+  const cleanProperty = input.propertyName?.trim();
+  const cleanUnit = input.unitLabel.trim().slice(0, 100);
+
+  if (!cleanProperty || cleanProperty.toLowerCase() === cleanUnit.toLowerCase()) {
+    return ensureQuickBooksCustomer(tokens, cleanUnit, input.email);
+  }
+
+  // 1. Ensure Parent Customer (Property)
+  const parent = await ensureQuickBooksCustomer(tokens, cleanProperty);
+
+  // 2. Search for existing Sub-Customer under this Property Parent
+  const subQuery = `SELECT Id, DisplayName, ParentRef FROM Customer WHERE DisplayName = '${escapeQboQueryValue(
+    cleanUnit
+  )}' MAXRESULTS 1`;
+  const existingSubRes = await qboApiRequest<{
+    QueryResponse?: {
+      Customer?: Array<{ Id: string; DisplayName: string; ParentRef?: { value?: string } }>;
+    };
+  }>(tokens, `/query?query=${encodeURIComponent(subQuery)}`);
+
+  const existingSub = existingSubRes.QueryResponse?.Customer?.[0];
+  if (existingSub?.Id) {
+    return {
+      id: existingSub.Id,
+      displayName: existingSub.DisplayName,
+      parentPropertyCustomerId: existingSub.ParentRef?.value || parent.id,
+    };
+  }
+
+  // 3. Create Sub-Customer linked to Parent Customer (Property)
+  const subPayload: Record<string, unknown> = {
+    DisplayName: cleanUnit,
+    CompanyName: cleanUnit,
+    Job: true,
+    BillWithParent: false,
+    ParentRef: { value: parent.id },
+  };
+  if (input.email && input.email.includes('@')) {
+    subPayload.PrimaryEmailAddr = { Address: input.email.trim() };
+  }
+
+  const createdSub = await qboApiRequest<{
+    Customer?: { Id: string; DisplayName: string };
+  }>(tokens, '/customer', {
+    method: 'POST',
+    body: subPayload,
+  });
+
+  if (!createdSub.Customer?.Id) {
+    return ensureQuickBooksCustomer(tokens, cleanUnit, input.email);
+  }
+
+  return {
+    id: createdSub.Customer.Id,
+    displayName: createdSub.Customer.DisplayName,
+    parentPropertyCustomerId: parent.id,
+  };
+}
+
+/**
+ * Resolves a QuickBooks Class by ID or Name (HYCO uses Classes, not Locations).
+ * Fails gracefully (returns null) if Classes tracking is disabled in the connected QBO company.
+ */
+export async function resolveQuickBooksClassRef(
+  tokens: QuickBooksTokenData,
+  options: { classId?: string; className?: string | null }
+): Promise<{ value: string; name: string } | null> {
+  if (options.classId) {
+    return { value: options.classId, name: options.className || options.classId };
+  }
+  const cleanName = options.className?.trim();
+  if (!cleanName) return null;
+
+  try {
+    const q = `SELECT Id, Name FROM Class WHERE Active = true MAXRESULTS 200`;
+    const res = await qboApiRequest<{
+      QueryResponse?: { Class?: Array<{ Id: string; Name: string; FullyQualifiedName?: string }> };
+    }>(tokens, `/query?query=${encodeURIComponent(q)}`);
+
+    const lower = cleanName.toLowerCase();
+    const matched = (res.QueryResponse?.Class || []).find((c) => {
+      const n = (c.FullyQualifiedName || c.Name || '').toLowerCase();
+      return n === lower || n.includes(lower) || lower.includes(n);
+    });
+
+    if (matched?.Id) {
+      return { value: String(matched.Id), name: matched.FullyQualifiedName || matched.Name };
+    }
+  } catch {
+    // Classes not enabled in Sandbox / company
+  }
+
+  return null;
+}
+
+/**
  * Resolves QBO Service Item references from saved service_config mappings,
  * falling back cleanly to the first active Service/NonInventory item in QBO.
  */
@@ -742,7 +863,8 @@ async function resolveQboInvoiceItemRefs(tokens: QuickBooksTokenData): Promise<{
 
 function buildQboInvoiceLines(
   input: QboInvoicePayload,
-  refs: { baseRentItem: { value: string; name: string }; camItem: { value: string; name: string } }
+  refs: { baseRentItem: { value: string; name: string }; camItem: { value: string; name: string } },
+  classRef?: { value: string; name: string } | null
 ): Array<Record<string, unknown>> {
   const lines: Array<Record<string, unknown>> = [];
   const baseAmt = Number(input.baseRent) || 0;
@@ -755,6 +877,7 @@ function buildQboInvoiceLines(
       Description: `Base Commercial Rent — ${input.suiteReference}`,
       SalesItemLineDetail: {
         ItemRef: refs.baseRentItem,
+        ...(classRef ? { ClassRef: classRef } : {}),
         Qty: 1,
         UnitPrice: Number(baseAmt.toFixed(2)),
       },
@@ -768,6 +891,7 @@ function buildQboInvoiceLines(
       Description: `CAM Operating Recovery — ${input.suiteReference}`,
       SalesItemLineDetail: {
         ItemRef: refs.camItem,
+        ...(classRef ? { ClassRef: classRef } : {}),
         Qty: 1,
         UnitPrice: Number(camAmt.toFixed(2)),
       },
@@ -782,13 +906,23 @@ function buildQboInvoiceLines(
 }
 
 /**
- * Creates a live Invoice in QuickBooks Online (auto-creating the Customer if needed).
+ * Creates a live Invoice in QuickBooks Online using HYCO's confirmed hierarchy:
+ * Parent Customer (Property) -> Sub-Customer (Unit/Tenant) + ClassRef (Property Class).
  */
 export async function createQuickBooksInvoice(input: QboInvoicePayload): Promise<QboInvoiceResult> {
   const tokens = await getValidTokens();
-  const customer = await ensureQuickBooksCustomer(tokens, input.tenantName, input.tenantEmail);
+  const inferredProperty = input.propertyName || inferPropertyNameFromSuite(input.suiteReference);
+  const customer = await ensureQuickBooksPropertyUnitHierarchy(tokens, {
+    propertyName: inferredProperty,
+    unitLabel: input.tenantName,
+    email: input.tenantEmail,
+  });
+  const classRef = await resolveQuickBooksClassRef(tokens, {
+    classId: input.qboClassId,
+    className: input.qboClassName || inferredProperty,
+  });
   const itemRefs = await resolveQboInvoiceItemRefs(tokens);
-  const lines = buildQboInvoiceLines(input, itemRefs);
+  const lines = buildQboInvoiceLines(input, itemRefs, classRef);
 
   const today = new Date().toISOString().split('T')[0];
   const payload = {
@@ -846,9 +980,18 @@ export async function updateQuickBooksInvoice(
     throw new Error(`QuickBooks Invoice #${qboInvoiceId} not found.`);
   }
 
-  const customer = await ensureQuickBooksCustomer(tokens, input.tenantName, input.tenantEmail);
+  const inferredProperty = input.propertyName || inferPropertyNameFromSuite(input.suiteReference);
+  const customer = await ensureQuickBooksPropertyUnitHierarchy(tokens, {
+    propertyName: inferredProperty,
+    unitLabel: input.tenantName,
+    email: input.tenantEmail,
+  });
+  const classRef = await resolveQuickBooksClassRef(tokens, {
+    classId: input.qboClassId,
+    className: input.qboClassName || inferredProperty,
+  });
   const itemRefs = await resolveQboInvoiceItemRefs(tokens);
-  const lines = buildQboInvoiceLines(input, itemRefs);
+  const lines = buildQboInvoiceLines(input, itemRefs, classRef);
 
   const updatePayload = {
     Id: existing.Id,
@@ -986,6 +1129,7 @@ export interface QboCustomerRecord {
   phone: string;
   balance: number;
   isSubCustomer: boolean;
+  parentId?: string;
   parentName?: string;
 }
 
@@ -1082,6 +1226,7 @@ export async function fetchQuickBooksCustomers(
     phone: c.PrimaryPhone?.FreeFormNumber || '',
     balance: Number(c.Balance || 0),
     isSubCustomer: Boolean(c.Job || c.ParentRef?.value),
+    parentId: c.ParentRef?.value ? String(c.ParentRef.value) : undefined,
     parentName: c.ParentRef?.name,
   }));
 }
@@ -1275,7 +1420,7 @@ export async function fetchQuickBooksClassesAndLocations(
   const tokens = existingTokens || (await getValidTokens());
   const results: QboPropertyRefRecord[] = [];
 
-  // Classes & Locations may be disabled on some QBO companies; fail gracefully per entity
+  // HYCO uses QBO Classes (not Locations) for property-level accounting
   try {
     const classRes = await qboApiRequest<{
       QueryResponse?: { Class?: Array<{ Id: string; Name: string; FullyQualifiedName?: string }> };
@@ -1289,21 +1434,6 @@ export async function fetchQuickBooksClassesAndLocations(
     }
   } catch {
     // Classes feature disabled in QBO
-  }
-
-  try {
-    const deptRes = await qboApiRequest<{
-      QueryResponse?: { Department?: Array<{ Id: string; Name: string; FullyQualifiedName?: string }> };
-    }>(tokens, `/query?query=${encodeURIComponent('SELECT * FROM Department WHERE Active = true MAXRESULTS 200')}`);
-    for (const d of deptRes.QueryResponse?.Department || []) {
-      results.push({
-        id: String(d.Id),
-        name: d.FullyQualifiedName || d.Name,
-        source: 'Department',
-      });
-    }
-  } catch {
-    // Locations/Departments feature disabled in QBO
   }
 
   return results;
