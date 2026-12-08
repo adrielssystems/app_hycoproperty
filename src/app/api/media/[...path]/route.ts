@@ -4,8 +4,6 @@ import { Readable } from 'stream';
 import { NextRequest, NextResponse } from 'next/server';
 import { getMediaStorageDir } from '@/lib/mediaStorage';
 
-export const runtime = 'nodejs';
-
 const MIME_MAP: Record<string, string> = {
   '.avif': 'image/avif',
   '.webp': 'image/webp',

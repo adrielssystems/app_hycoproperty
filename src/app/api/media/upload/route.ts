@@ -15,7 +15,6 @@ import {
 } from '@/lib/mediaStorage';
 import { verifyLeaseAdminAccess } from '@/lib/leaseUtils';
 
-export const runtime = 'nodejs';
 export const maxDuration = 300; // Allow up to 5 minutes for large ~500 MB video transcoding
 
 function runFfmpeg(args: string[]): Promise<void> {
