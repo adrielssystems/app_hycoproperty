@@ -239,14 +239,14 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Input
-            label={language === 'en' ? 'Tenant / Customer Name' : 'Inquilino / Cliente'}
+            label={language === 'en' ? 'Tenant' : 'Inquilino'}
             required
             value={tenantName}
             onChange={(e) => setTenantName(e.target.value)}
             placeholder="Circle City Tech Labs"
           />
           <Input
-            label={language === 'en' ? 'Suite / Property' : 'Suite / Propiedad'}
+            label={language === 'en' ? 'Property / Suite' : 'Propiedad / Suite'}
             leftIcon={<Building2 size={14} />}
             required
             value={suiteReference}

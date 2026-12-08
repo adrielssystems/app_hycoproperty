@@ -46,13 +46,13 @@ export const translations: Translations = {
     es: 'Iniciando sesión...',
   },
   loginFooter: {
-    en: '© 2027 HYCO Property Management • Commercial, Industrial & Residential',
-    es: '© 2027 HYCO Property Management • Comercial, Industrial y Residencial',
+    en: '© 2027 HYCO Property Management • Commercial & Residential',
+    es: '© 2027 HYCO Property Management • Comercial y Residencial',
   },
 
   // Navigation
   navOverview: { en: 'Overview', es: 'Resumen General' },
-  navProperties: { en: 'Buildings & Suites', es: 'Edificios & Suites' },
+  navProperties: { en: 'Portfolio', es: 'Portafolio' },
   navTenants: { en: 'Tenants', es: 'Inquilinos' },
   navBilling: { en: 'Billing & Finance', es: 'Facturación & Finanzas' },
   navReports: { en: 'Financial Reports', es: 'Reportes Financieros' },
@@ -63,8 +63,8 @@ export const translations: Translations = {
   // Header & Status
   headerTitle: { en: 'HYCO Operations Hub', es: 'Centro de Operaciones HYCO' },
   headerSubtitle: {
-    en: 'Commercial, industrial, and residential real-estate portfolio management.',
-    es: 'Gestión integral de portafolio comercial, industrial y residencial.',
+    en: 'Commercial and residential real-estate portfolio management.',
+    es: 'Gestión integral de portafolio comercial y residencial.',
   },
   searchPlaceholder: {
     en: 'Search buildings, suites, invoices or tenants...',
@@ -91,7 +91,7 @@ export const translations: Translations = {
   statSlaMet: { en: '100% SLA compliance', es: '100% cumplimiento SLA' },
 
   // Properties Section
-  propertiesTitle: { en: 'HYCO Buildings & Complexes', es: 'Edificios y Complejos HYCO' },
+  propertiesTitle: { en: 'HYCO Portfolio', es: 'Portafolio HYCO' },
   propertiesSubtitle: {
     en: 'Real-time synchronization with Public Website (For Lease section)',
     es: 'Sincronización en tiempo real con la Web Pública (Sección For Lease)',

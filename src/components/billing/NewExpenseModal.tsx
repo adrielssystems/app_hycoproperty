@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, DollarSign, Building2, Calendar, Receipt, CheckCircle2 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
@@ -19,7 +19,23 @@ export const NewExpenseModal: React.FC<NewExpenseModalProps> = ({
 }) => {
   const { language } = useLanguage();
   const [submitting, setSubmitting] = useState(false);
-  const [propertyId, setPropertyId] = useState('1');
+  const [propertyOptions, setPropertyOptions] = useState<{ id: number; name: string }[]>([]);
+  const [propertyId, setPropertyId] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    fetch('/api/properties')
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.success && Array.isArray(data.properties)) {
+          setPropertyOptions(data.properties);
+          if (data.properties.length > 0) {
+            setPropertyId((prev) => prev || String(data.properties[0].id));
+          }
+        }
+      })
+      .catch(() => {});
+  }, [isOpen]);
   const [selectedAccount, setSelectedAccount] = useState('Utilities');
   const [vendorName, setVendorName] = useState('');
   const [amount, setAmount] = useState('');
@@ -104,24 +120,30 @@ export const NewExpenseModal: React.FC<NewExpenseModalProps> = ({
             {/* Property */}
             <div>
               <label className="block text-xs font-semibold text-white/70 mb-1.5">
-                {language === 'en' ? 'Property / Complex' : 'Propiedad / Complejo'}
+                {language === 'en' ? 'Property' : 'Propiedad'}
               </label>
               <select
                 value={propertyId}
                 onChange={(e) => setPropertyId(e.target.value)}
+                required
                 className="w-full text-xs bg-black/40 border border-white/[0.1] rounded-xl px-3 py-2.5 text-white focus:outline-none focus:border-[#D4AF37]"
               >
-                <option value="1">7898 Zionsville Rd Commercial Center</option>
-                <option value="2">Park 100 Industrial Center</option>
-                <option value="3">Morris Street Flex & Service Hub</option>
-                <option value="4">Meridian North Executive Suites</option>
+                {propertyOptions.length === 0 ? (
+                  <option value="">{language === 'en' ? 'No properties registered yet' : 'Sin propiedades registradas'}</option>
+                ) : (
+                  propertyOptions.map((p) => (
+                    <option key={p.id} value={String(p.id)}>
+                      {p.name}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 
             {/* QBO Account */}
             <div>
               <label className="block text-xs font-semibold text-white/70 mb-1.5">
-                {language === 'en' ? 'QuickBooks Online (QBO) Account' : 'Cuenta QuickBooks Online'}
+                {language === 'en' ? 'Account' : 'Cuenta'}
               </label>
               <select
                 value={selectedAccount}

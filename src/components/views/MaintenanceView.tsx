@@ -45,61 +45,7 @@ export const MaintenanceView: React.FC<MaintenanceViewProps> = ({
   const { language } = useLanguage();
 
   const fallbackTickets: Ticket[] = useMemo(() => {
-    if (tickets && tickets.length > 0) return tickets;
-    return [
-      {
-        id: 1,
-        ticket_code: 'TCK-1045',
-        property_name: 'Biscayne Executive Suites',
-        suite_number: 'Suite 310',
-        tenant_name: 'Nexus Creative Lab',
-        category: 'Access Control',
-        priority: 'LOW',
-        status: 'RESOLVED',
-        assigned_technician: 'Mario Gomez (Security Tech)',
-        description: 'Keycard reader sensor recalibration completed at pedestrian main gate.',
-        created_at: '2027-02-01 11:20',
-      },
-      {
-        id: 2,
-        ticket_code: 'TCK-1044',
-        property_name: 'HYCO Residential Enclave',
-        suite_number: 'Common Areas',
-        tenant_name: 'Administration',
-        category: 'Electrical',
-        priority: 'LOW',
-        status: 'RECEIVED',
-        assigned_technician: 'Pending Assignment',
-        description: 'Hallway motion light sensor requires recalibration and LED bulb replacement.',
-        created_at: '2027-02-01 10:05',
-      },
-      {
-        id: 3,
-        ticket_code: 'TCK-1043',
-        property_name: 'HYCO Logistics Hub',
-        suite_number: 'Warehouse Bay 105',
-        tenant_name: 'Atlas Trans & Freight',
-        category: 'HVAC / Climate',
-        priority: 'MEDIUM',
-        status: 'ASSIGNED',
-        assigned_technician: 'David Sun (AirCold Tech)',
-        description: 'Biannual scheduled maintenance on rooftop condenser unit #2.',
-        created_at: '2027-01-28 16:45',
-      },
-      {
-        id: 4,
-        ticket_code: 'TCK-1042',
-        property_name: 'HYCO Tower Plaza',
-        suite_number: 'Suite 402',
-        tenant_name: 'Vanguard Capital',
-        category: 'Plumbing',
-        priority: 'HIGH',
-        status: 'RESOLVED',
-        assigned_technician: 'Carlos Plumbing Pros',
-        description: 'Restroom pressure valve replacement and leak isolation executed in under 2 hours.',
-        created_at: '2027-01-27 08:30',
-      },
-    ];
+    return Array.isArray(tickets) ? tickets : [];
   }, [tickets]);
 
   const filteredTickets = useMemo(() => {

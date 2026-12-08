@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 
+async function ensureUnitMediaGalleryColumn() {
+  await query(`ALTER TABLE units ADD COLUMN IF NOT EXISTS media_gallery JSONB DEFAULT '[]'::jsonb`);
+}
+
 export async function POST(req: Request) {
   try {
+    await ensureUnitMediaGalleryColumn();
     const body = await req.json();
     const {
       property_id,
@@ -14,6 +19,7 @@ export async function POST(req: Request) {
       status = 'AVAILABLE',
       image_url = null,
       video_url = null,
+      media_gallery = [],
     } = body;
 
     if (!property_id || !unit_number) {
@@ -23,11 +29,12 @@ export async function POST(req: Request) {
       );
     }
 
+    const galleryJson = JSON.stringify(Array.isArray(media_gallery) ? media_gallery : []);
     const result = await query(
-      `INSERT INTO units (property_id, unit_number, unit_type, area_sqft, rent_price, floor, status, image_url, video_url)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      `INSERT INTO units (property_id, unit_number, unit_type, area_sqft, rent_price, floor, status, image_url, video_url, media_gallery)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb)
        RETURNING *`,
-      [property_id, unit_number, unit_type, area_sqft, rent_price, floor, status, image_url, video_url]
+      [property_id, unit_number, unit_type, area_sqft, rent_price, floor, status, image_url, video_url, galleryJson]
     );
 
     // Update parent property totals
@@ -42,13 +49,26 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
+    await ensureUnitMediaGalleryColumn();
     const body = await req.json();
-    const { id, unit_number, unit_type, area_sqft, rent_price, floor, status, image_url, video_url } = body;
+    const {
+      id,
+      unit_number,
+      unit_type,
+      area_sqft,
+      rent_price,
+      floor,
+      status,
+      image_url = null,
+      video_url = null,
+      media_gallery = [],
+    } = body;
 
     if (!id) {
       return NextResponse.json({ success: false, message: 'Unit ID is required' }, { status: 400 });
     }
 
+    const galleryJson = JSON.stringify(Array.isArray(media_gallery) ? media_gallery : []);
     const result = await query(
       `UPDATE units
        SET unit_number = COALESCE($1, unit_number),
@@ -57,11 +77,12 @@ export async function PUT(req: Request) {
            rent_price = COALESCE($4, rent_price),
            floor = COALESCE($5, floor),
            status = COALESCE($6, status),
-           image_url = COALESCE($7, image_url),
-           video_url = COALESCE($8, video_url)
-       WHERE id = $9
+           image_url = $7,
+           video_url = $8,
+           media_gallery = $9::jsonb
+       WHERE id = $10
        RETURNING *`,
-      [unit_number, unit_type, area_sqft, rent_price, floor, status, image_url, video_url, id]
+      [unit_number, unit_type, area_sqft, rent_price, floor, status, image_url, video_url, galleryJson, id]
     );
 
     if (result.length === 0) {

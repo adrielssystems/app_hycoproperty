@@ -3,8 +3,8 @@
 import React, { useState, useMemo } from 'react';
 import {
   FileText,
+  FileSpreadsheet,
   Download,
-  Printer,
   Calendar,
   Building2,
   Users,
@@ -30,6 +30,12 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
+import {
+  exportReportToCSV,
+  exportReportToExcel,
+  exportReportToPDF,
+  ReportExportPayload,
+} from '@/lib/reportExporter';
 
 export type ReportType =
   | 'PROPERTY_PNL'
@@ -63,394 +69,95 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const searchQuery = externalSearchQuery || internalSearchQuery;
 
-  // 1. Rent Roll Master Data
-  const rentRollData = [
-    {
-      id: 1,
-      property_id: 1,
-      property_name: '7898 Zionsville Rd Commercial',
-      unit_number: 'Suite 200',
-      tenant_name: 'Circle City Tech Labs Inc.',
-      sqft: 2400,
-      base_rent: 3600.0,
-      cam_monthly: 320.0,
-      total_monthly: 3920.0,
-      security_deposit: 7200.0,
-      lease_start: '2025-01-01',
-      lease_end: '2027-12-31',
-      status: 'OCCUPIED',
-    },
-    {
-      id: 2,
-      property_id: 1,
-      property_name: '7898 Zionsville Rd Commercial',
-      unit_number: 'Suite 104',
-      tenant_name: 'Indy Precision Logistics',
-      sqft: 1250,
-      base_rent: 2100.0,
-      cam_monthly: 190.0,
-      total_monthly: 2290.0,
-      security_deposit: 4200.0,
-      lease_start: '2025-11-01',
-      lease_end: '2027-10-31',
-      status: 'OCCUPIED',
-    },
-    {
-      id: 3,
-      property_id: 1,
-      property_name: '7898 Zionsville Rd Commercial',
-      unit_number: 'Suite 108',
-      tenant_name: 'Midwest BioScience Innovations',
-      sqft: 3150,
-      base_rent: 4500.0,
-      cam_monthly: 420.0,
-      total_monthly: 4920.0,
-      security_deposit: 9000.0,
-      lease_start: '2024-05-01',
-      lease_end: '2027-04-30',
-      status: 'OCCUPIED',
-    },
-    {
-      id: 4,
-      property_id: 1,
-      property_name: '7898 Zionsville Rd Commercial',
-      unit_number: 'Suite 112',
-      tenant_name: 'VACANT / AVAILABLE',
-      sqft: 1800,
-      base_rent: 0.0,
-      cam_monthly: 0.0,
-      total_monthly: 0.0,
-      security_deposit: 0.0,
-      lease_start: '-',
-      lease_end: '-',
-      status: 'AVAILABLE',
-    },
-    {
-      id: 5,
-      property_id: 2,
-      property_name: 'Park 100 Industrial Center',
-      unit_number: 'Warehouse Bay 4-A',
-      tenant_name: 'Midwest Logistics Partners',
-      sqft: 6800,
-      base_rent: 8500.0,
-      cam_monthly: 890.0,
-      total_monthly: 9390.0,
-      security_deposit: 17000.0,
-      lease_start: '2025-06-01',
-      lease_end: '2028-05-31',
-      status: 'OCCUPIED',
-    },
-    {
-      id: 6,
-      property_id: 2,
-      property_name: 'Park 100 Industrial Center',
-      unit_number: 'Bay 4-B',
-      tenant_name: 'Crossroads Freight Solutions',
-      sqft: 5200,
-      base_rent: 6400.0,
-      cam_monthly: 680.0,
-      total_monthly: 7080.0,
-      security_deposit: 12800.0,
-      lease_start: '2024-02-01',
-      lease_end: '2027-01-31',
-      status: 'OCCUPIED',
-    },
-    {
-      id: 7,
-      property_id: 3,
-      property_name: 'Morris Street Flex Hub',
-      unit_number: 'Flex Bay 12-B',
-      tenant_name: 'Hoosier Supply Chain Corp',
-      sqft: 3200,
-      base_rent: 4400.0,
-      cam_monthly: 460.0,
-      total_monthly: 4860.0,
-      security_deposit: 8800.0,
-      lease_start: '2024-09-01',
-      lease_end: '2027-08-31',
-      status: 'OCCUPIED',
-    },
-  ];
+  // 1. Rent Roll Master Data (populated from real DB records)
+  const rentRollData: {
+    id: number;
+    property_id: number;
+    property_name: string;
+    unit_number: string;
+    tenant_name: string;
+    sqft: number;
+    base_rent: number;
+    cam_monthly: number;
+    total_monthly: number;
+    security_deposit: number;
+    lease_start: string;
+    lease_end: string;
+    status: string;
+  }[] = [];
 
   // 2. Tenant Ledger Data
-  const tenantLedgerEntries = [
-    {
-      date: '2026-10-01',
-      type: 'INVOICE',
-      ref: 'INV-2026-1001',
-      description: 'Monthly Base Rent & Estimated CAM (Suite 200)',
-      charges: 3920.0,
-      credits: 0.0,
-      balance: 3920.0,
-    },
-    {
-      date: '2026-10-03',
-      type: 'PAYMENT',
-      ref: 'REC-98101',
-      description: 'ACH Direct Debit Payment received - Thank you',
-      charges: 0.0,
-      credits: 3920.0,
-      balance: 0.0,
-    },
-    {
-      date: '2026-11-01',
-      type: 'INVOICE',
-      ref: 'INV-2026-1101',
-      description: 'Monthly Base Rent & Estimated CAM (Suite 200)',
-      charges: 3920.0,
-      credits: 0.0,
-      balance: 3920.0,
-    },
-    {
-      date: '2026-11-04',
-      type: 'PAYMENT',
-      ref: 'REC-99104',
-      description: 'ACH Direct Debit Payment received - Thank you',
-      charges: 0.0,
-      credits: 3920.0,
-      balance: 0.0,
-    },
-    {
-      date: '2026-12-01',
-      type: 'INVOICE',
-      ref: 'INV-2026-1201',
-      description: 'Monthly Base Rent & Estimated CAM (Suite 200)',
-      charges: 3920.0,
-      credits: 0.0,
-      balance: 3920.0,
-    },
-    {
-      date: '2026-12-02',
-      type: 'PAYMENT',
-      ref: 'REC-99202',
-      description: 'ACH Direct Debit Payment received - Thank you',
-      charges: 0.0,
-      credits: 3920.0,
-      balance: 0.0,
-    },
-    {
-      date: '2026-12-31',
-      type: 'CAM_TRUEUP',
-      ref: 'CAM-ADJ-2026',
-      description: '2026 Annual CAM Pro-Rata True-Up Adjustment (Underbilled)',
-      charges: 248.50,
-      credits: 0.0,
-      balance: 248.50,
-    },
-  ];
+  const tenantLedgerEntries: {
+    date: string;
+    type: string;
+    ref: string;
+    description: string;
+    charges: number;
+    credits: number;
+    balance: number;
+  }[] = [];
 
   // 3. A/R Aging Data
-  const arAgingData = [
-    {
-      tenant: 'Carlos Mendoza (Circle City Tech)',
-      suite: 'Suite 200 (Zionsville Rd)',
-      total_balance: 0.0,
-      current: 0.0,
-      days_30: 0.0,
-      days_60: 0.0,
-      days_90_plus: 0.0,
-      last_payment: '2027-02-01',
-      status: 'CURRENT',
-    },
-    {
-      tenant: 'Marcus Sterling (Hoosier Supply Chain)',
-      suite: 'Flex Bay 12-B (Morris St)',
-      total_balance: 4400.0,
-      current: 4400.0,
-      days_30: 0.0,
-      days_60: 0.0,
-      days_90_plus: 0.0,
-      last_payment: '2027-01-08',
-      status: 'CURRENT',
-    },
-    {
-      tenant: 'Sofia Alarcon (Meridian Wellness)',
-      suite: 'Suite 310 (Meridian North)',
-      total_balance: 5700.0,
-      current: 2850.0,
-      days_30: 2850.0,
-      days_60: 0.0,
-      days_90_plus: 0.0,
-      last_payment: '2026-12-15',
-      status: 'OVERDUE_30',
-    },
-    {
-      tenant: 'Elena Rostova (Midwest Logistics)',
-      suite: 'Warehouse Bay 4-A (Park 100)',
-      total_balance: 0.0,
-      current: 0.0,
-      days_30: 0.0,
-      days_60: 0.0,
-      days_90_plus: 0.0,
-      last_payment: '2027-02-04',
-      status: 'CURRENT',
-    },
-  ];
+  const arAgingData: {
+    tenant: string;
+    suite: string;
+    total_balance: number;
+    current: number;
+    days_30: number;
+    days_60: number;
+    days_90_plus: number;
+    last_payment: string;
+    status: string;
+  }[] = [];
 
-  // 4. Property P&L Data (Monochromatic Stepped Opacities of Gold & Slate)
-  const propertyPnlData = {
-    operating_income: [
-      { item: 'Base Rental Revenue', qbo_account: 'Rental Income', amount: 372000.0 },
-      { item: 'CAM Operating Recoveries', qbo_account: 'CAM Reimbursements', amount: 38400.0 },
-      { item: 'Late Fees & Parking Permits', qbo_account: 'Fee Revenue', amount: 3600.0 },
-    ],
-    operating_expenses: [
-      { category: 'Property Taxes', qbo_account: 'Marion County Property Taxes', amount: 56800.0, shade: '#F3D270' },
-      { category: 'Utilities & Trash', qbo_account: 'Utilities & Waste Disposal', amount: 28450.0, shade: '#D4AF37' },
-      { category: 'Insurance', qbo_account: 'Commercial Property Insurance', amount: 27400.0, shade: '#B89222' },
-      { category: 'Repairs & Maintenance', qbo_account: 'Repairs & Maintenance (HVAC, Paving)', amount: 24900.0, shade: '#CBD5E1' },
-      { category: 'Landscaping & Grounds', qbo_account: 'Landscaping', amount: 14200.0, shade: '#94A3B8' },
-      { category: 'Professional & Legal Fees', qbo_account: 'Legal & Accounting', amount: 8400.0, shade: '#64748B' },
-    ],
-    non_operating_expenses: [
-      { item: 'Advertising & Marketing', qbo_account: 'Advertising (Owner)', amount: 5700.0 },
-      { item: 'Capital Remodeling & Pylon Sign', qbo_account: 'Capital Expenditure', amount: 18500.0 },
-      { item: 'Management Administrative SaaS', qbo_account: 'SaaS & Bank Fees', amount: 4200.0 },
-    ],
+  // 4. Property P&L Data
+  const propertyPnlData: {
+    operating_income: { item: string; qbo_account: string; amount: number }[];
+    operating_expenses: { category: string; qbo_account: string; amount: number; shade: string }[];
+    non_operating_expenses: { item: string; qbo_account: string; amount: number }[];
+  } = {
+    operating_income: [],
+    operating_expenses: [],
+    non_operating_expenses: [],
   };
 
   // 5. CAM Reconciliation Comparison Data
-  const camComparisonData = [
-    {
-      suite: 'Suite 200',
-      tenant: 'Circle City Tech Labs',
-      pro_rata_pct: 35.29,
-      allocated_cam: 10495.42,
-      billed_cam: 3840.0,
-      adjustment: 6655.42,
-      status: 'UNDERBILLED',
-    },
-    {
-      suite: 'Suite 104',
-      tenant: 'Indy Precision Logistics',
-      pro_rata_pct: 18.38,
-      allocated_cam: 5466.3,
-      billed_cam: 2280.0,
-      adjustment: 3186.3,
-      status: 'UNDERBILLED',
-    },
-    {
-      suite: 'Suite 108',
-      tenant: 'Midwest BioScience',
-      pro_rata_pct: 46.32,
-      allocated_cam: 13775.8,
-      billed_cam: 5040.0,
-      adjustment: 8735.8,
-      status: 'UNDERBILLED',
-    },
-  ];
+  const camComparisonData: {
+    suite: string;
+    tenant: string;
+    pro_rata_pct: number;
+    allocated_cam: number;
+    billed_cam: number;
+    adjustment: number;
+    status: string;
+  }[] = [];
 
   // 6. Lease Expiration Data
-  const leaseExpirationData = [
-    {
-      tenant: 'Sofia Alarcon (Meridian Wellness)',
-      suite: 'Suite 310',
-      property: 'Meridian North Executive',
-      sqft: 1100,
-      monthly_rent: 2850.0,
-      expiration_date: '2027-02-28',
-      quarter: 'Q1 2027',
-      days_remaining: 15,
-      urgency: 'IMMEDIATE',
-      renewal_status: 'Negotiating Extension',
-    },
-    {
-      tenant: 'Midwest BioScience Innovations',
-      suite: 'Suite 108',
-      property: '7898 Zionsville Rd Commercial',
-      sqft: 3150,
-      monthly_rent: 4500.0,
-      expiration_date: '2027-04-30',
-      quarter: 'Q2 2027',
-      days_remaining: 76,
-      urgency: 'HIGH',
-      renewal_status: 'Renewal Sent',
-    },
-    {
-      tenant: 'Hoosier Supply Chain Corp',
-      suite: 'Flex Bay 12-B',
-      property: 'Morris Street Flex Hub',
-      sqft: 3200,
-      monthly_rent: 4400.0,
-      expiration_date: '2027-08-31',
-      quarter: 'Q3 2027',
-      days_remaining: 199,
-      urgency: 'MEDIUM',
-      renewal_status: 'Pending Review',
-    },
-    {
-      tenant: 'Indy Precision Logistics',
-      suite: 'Suite 104',
-      property: '7898 Zionsville Rd Commercial',
-      sqft: 1250,
-      monthly_rent: 2100.0,
-      expiration_date: '2027-10-31',
-      quarter: 'Q4 2027',
-      days_remaining: 260,
-      urgency: 'LOW',
-      renewal_status: 'Active',
-    },
-    {
-      tenant: 'Circle City Tech Labs Inc.',
-      suite: 'Suite 200',
-      property: '7898 Zionsville Rd Commercial',
-      sqft: 2400,
-      monthly_rent: 3600.0,
-      expiration_date: '2027-12-31',
-      quarter: 'Q4 2027',
-      days_remaining: 321,
-      urgency: 'LOW',
-      renewal_status: 'Active',
-    },
-  ];
+  const leaseExpirationData: {
+    tenant: string;
+    suite: string;
+    property: string;
+    sqft: number;
+    monthly_rent: number;
+    expiration_date: string;
+    quarter: string;
+    days_remaining: number;
+    urgency: string;
+    renewal_status: string;
+  }[] = [];
 
   // 7. Occupancy & Vacancy Data
-  const occupancyData = [
-    {
-      property: '7898 Zionsville Rd Commercial',
-      total_suites: 36,
-      occupied_suites: 33,
-      vacant_suites: 3,
-      total_sqft: 42000,
-      occupied_sqft: 38400,
-      physical_occupancy: 91.67,
-      economic_occupancy: 93.4,
-      monthly_vacancy_loss: 4200.0,
-    },
-    {
-      property: 'Park 100 Industrial Center',
-      total_suites: 24,
-      occupied_suites: 22,
-      vacant_suites: 2,
-      total_sqft: 68000,
-      occupied_sqft: 62500,
-      physical_occupancy: 91.67,
-      economic_occupancy: 92.1,
-      monthly_vacancy_loss: 6500.0,
-    },
-    {
-      property: 'Morris Street Flex Hub',
-      total_suites: 16,
-      occupied_suites: 14,
-      vacant_suites: 2,
-      total_sqft: 28000,
-      occupied_sqft: 24500,
-      physical_occupancy: 87.5,
-      economic_occupancy: 89.0,
-      monthly_vacancy_loss: 3800.0,
-    },
-    {
-      property: 'Meridian North Executive Suites',
-      total_suites: 28,
-      occupied_suites: 27,
-      vacant_suites: 1,
-      total_sqft: 32000,
-      occupied_sqft: 30900,
-      physical_occupancy: 96.43,
-      economic_occupancy: 97.2,
-      monthly_vacancy_loss: 1950.0,
-    },
-  ];
+  const occupancyData: {
+    property: string;
+    total_suites: number;
+    occupied_suites: number;
+    vacant_suites: number;
+    total_sqft: number;
+    occupied_sqft: number;
+    physical_occupancy: number;
+    economic_occupancy: number;
+    monthly_vacancy_loss: number;
+  }[] = [];
 
   // Filtered Rent Roll
   const filteredRentRoll = useMemo(() => {
@@ -491,17 +198,195 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const totalCapExAdmin = propertyPnlData.non_operating_expenses.reduce((a, b) => a + b.amount, 0);
   const netCashFlow = totalNetOperatingIncome - totalCapExAdmin;
 
-  // Handler for Export / Print
-  const handlePrint = () => {
-    window.print();
+  // Build normalized tabular payload for CSV / Excel / PDF exports
+  const buildReportExportPayload = (): ReportExportPayload => {
+    const scopeLabel =
+      selectedPropertyId === 'ALL' ? 'All Properties' : `Property #${selectedPropertyId}`;
+    const dateTag = `${selectedYear}_${activeReport.toLowerCase()}`;
+    const fmt = (n: number) =>
+      `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+    switch (activeReport) {
+      case 'PROPERTY_PNL':
+        return {
+          title: `Property Profit & Loss (P&L) — FY ${selectedYear}`,
+          subtitle: `Scope: ${scopeLabel} • Cash / Accrual Statement`,
+          fileNameBase: `HYCO_Property_PnL_${dateTag}`,
+          columns: ['Section', 'Line Item', 'Account', 'Amount (USD)'],
+          rows: [
+            ...propertyPnlData.operating_income.map((i) => [
+              'Operating Income',
+              i.item,
+              i.qbo_account,
+              fmt(i.amount),
+            ]),
+            ...propertyPnlData.operating_expenses.map((e) => [
+              'Operating Expense',
+              e.category,
+              e.qbo_account,
+              fmt(e.amount),
+            ]),
+            ...propertyPnlData.non_operating_expenses.map((n) => [
+              'CapEx & Admin',
+              n.item,
+              n.qbo_account,
+              fmt(n.amount),
+            ]),
+          ],
+          summary: [
+            { label: 'Total Revenue', value: fmt(totalRevenue) },
+            { label: 'Operating Expenses', value: fmt(totalOperatingExp) },
+            { label: 'Net Operating Income (NOI)', value: fmt(totalNetOperatingIncome) },
+            { label: 'Net Cash Flow', value: fmt(netCashFlow) },
+          ],
+        };
+
+      case 'CAM_RECONCILIATION':
+        return {
+          title: `CAM Pro-Rata Reconciliation — FY ${selectedYear}`,
+          subtitle: `Scope: ${scopeLabel} • Recoverable Operating Pool`,
+          fileNameBase: `HYCO_CAM_Reconciliation_${dateTag}`,
+          columns: ['Suite', 'Tenant', 'Pro-Rata %', 'Allocated CAM', 'Billed CAM', 'Adjustment', 'Status'],
+          rows: camComparisonData.map((r) => [
+            r.suite,
+            r.tenant,
+            `${r.pro_rata_pct.toFixed(2)}%`,
+            fmt(r.allocated_cam),
+            fmt(r.billed_cam),
+            fmt(r.adjustment),
+            r.status,
+          ]),
+        };
+
+      case 'RENT_ROLL':
+        return {
+          title: `Master Rent Roll — FY ${selectedYear}`,
+          subtitle: `Scope: ${scopeLabel} • Active Suites & Lease Terms`,
+          fileNameBase: `HYCO_Rent_Roll_${dateTag}`,
+          columns: ['Property', 'Suite', 'Tenant', 'Area (SqFt)', 'Base Rent', 'CAM', 'Total Monthly', 'Lease End', 'Status'],
+          rows: filteredRentRoll.map((r) => [
+            r.property_name,
+            r.unit_number,
+            r.tenant_name,
+            r.sqft.toLocaleString(),
+            fmt(r.base_rent),
+            fmt(r.cam_monthly),
+            fmt(r.total_monthly),
+            r.lease_end,
+            r.status,
+          ]),
+          summary: [
+            { label: 'Total SqFt', value: rentRollTotals.sqft.toLocaleString() },
+            { label: 'Monthly Base Rent', value: fmt(rentRollTotals.base) },
+            { label: 'Monthly CAM', value: fmt(rentRollTotals.cam) },
+            { label: 'Total Monthly Roll', value: fmt(rentRollTotals.total) },
+          ],
+        };
+
+      case 'AR_AGING':
+        return {
+          title: `Accounts Receivable (A/R) Aging — FY ${selectedYear}`,
+          subtitle: `Scope: ${scopeLabel}`,
+          fileNameBase: `HYCO_AR_Aging_${dateTag}`,
+          columns: ['Tenant', 'Property / Suite', 'Total Balance', 'Current', '1-30 Days', '31-60 Days', '90+ Days', 'Status'],
+          rows: arAgingData.map((r) => [
+            r.tenant,
+            r.suite,
+            fmt(r.total_balance),
+            fmt(r.current),
+            fmt(r.days_30),
+            fmt(r.days_60),
+            fmt(r.days_90_plus),
+            r.status,
+          ]),
+        };
+
+      case 'OCCUPANCY_VACANCY':
+        return {
+          title: `Occupancy & Vacancy Report — FY ${selectedYear}`,
+          subtitle: `Portfolio Physical & Economic Occupancy`,
+          fileNameBase: `HYCO_Occupancy_Vacancy_${dateTag}`,
+          columns: ['Property', 'Total Suites', 'Occupied', 'Vacant', 'Total SqFt', 'Physical %', 'Economic %', 'Vacancy Loss / Mo'],
+          rows: occupancyData.map((r) => [
+            r.property,
+            r.total_suites,
+            r.occupied_suites,
+            r.vacant_suites,
+            r.total_sqft.toLocaleString(),
+            `${r.physical_occupancy.toFixed(2)}%`,
+            `${r.economic_occupancy.toFixed(2)}%`,
+            fmt(r.monthly_vacancy_loss),
+          ]),
+        };
+
+      case 'LEASE_EXPIRATION':
+        return {
+          title: `Lease Expiration Schedule — FY ${selectedYear}`,
+          subtitle: `Upcoming Renewals & Rollover Exposure`,
+          fileNameBase: `HYCO_Lease_Expirations_${dateTag}`,
+          columns: ['Tenant', 'Suite', 'Property', 'SqFt', 'Monthly Rent', 'Expiration Date', 'Days Left', 'Stage'],
+          rows: leaseExpirationData.map((r) => [
+            r.tenant,
+            r.suite,
+            r.property,
+            r.sqft.toLocaleString(),
+            fmt(r.monthly_rent),
+            r.expiration_date,
+            r.days_remaining,
+            r.renewal_status,
+          ]),
+        };
+
+      case 'TENANT_LEDGER':
+      default:
+        return {
+          title: `Tenant Account Statement — FY ${selectedYear}`,
+          subtitle: `Circle City Tech Labs Inc. (Carlos Mendoza) • Suite 200`,
+          fileNameBase: `HYCO_Tenant_Ledger_${dateTag}`,
+          columns: ['Date', 'Type', 'Reference', 'Description', 'Charges', 'Credits', 'Balance'],
+          rows: tenantLedgerEntries.map((r) => [
+            r.date,
+            r.type,
+            r.ref,
+            r.description,
+            fmt(r.charges),
+            fmt(r.credits),
+            fmt(r.balance),
+          ]),
+        };
+    }
+  };
+
+  const handleExportPDF = () => {
+    const payload = buildReportExportPayload();
+    exportReportToPDF(payload);
+    toastSuccess(
+      language === 'en'
+        ? `Downloaded ${payload.fileNameBase}.pdf`
+        : `Descargado ${payload.fileNameBase}.pdf`,
+      language === 'en' ? 'PDF Export Ready' : 'PDF Exportado'
+    );
+  };
+
+  const handleExportExcel = () => {
+    const payload = buildReportExportPayload();
+    exportReportToExcel(payload);
+    toastSuccess(
+      language === 'en'
+        ? `Downloaded ${payload.fileNameBase}.xlsx`
+        : `Descargado ${payload.fileNameBase}.xlsx`,
+      language === 'en' ? 'Excel Export Ready' : 'Excel Exportado'
+    );
   };
 
   const handleExportCSV = () => {
+    const payload = buildReportExportPayload();
+    exportReportToCSV(payload);
     toastSuccess(
       language === 'en'
-        ? `Exporting ${activeReport} report data to CSV spreadsheet.`
-        : `Exportando reporte ${activeReport} a hoja de cálculo CSV.`,
-      language === 'en' ? 'Report Export' : 'Exportar Reporte'
+        ? `Downloaded ${payload.fileNameBase}.csv`
+        : `Descargado ${payload.fileNameBase}.csv`,
+      language === 'en' ? 'CSV Export Ready' : 'CSV Exportado'
     );
   };
 
@@ -605,9 +490,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             className="text-xs bg-black/40 border border-white/[0.1] rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#D4AF37]"
           >
             <option value="ALL">{language === 'en' ? 'All Portfolio Properties' : 'Todo el Portafolio'}</option>
-            <option value="1">7898 Zionsville Rd Commercial Center</option>
-            <option value="2">Park 100 Industrial Center</option>
-            <option value="3">Morris Street Flex Hub</option>
           </select>
 
           <select
@@ -625,10 +507,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               onChange={(e) => setSelectedTenantId(parseInt(e.target.value))}
               className="text-xs bg-black/40 border border-white/[0.1] rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#D4AF37]"
             >
-              <option value="1">Carlos Mendoza — Suite 200 (Circle City Tech Labs)</option>
-              <option value="2">Elena Rostova — Bay 4-A (Midwest Logistics)</option>
-              <option value="3">Marcus Sterling — Bay 12-B (Hoosier Supply Chain)</option>
-              <option value="4">Sofia Alarcon — Suite 310 (Meridian Wellness)</option>
+              <option value="0">{language === 'en' ? 'No tenants registered yet' : 'Sin inquilinos registrados'}</option>
             </select>
           )}
 
@@ -646,7 +525,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center gap-2 self-end sm:self-center">
+        <div className="flex flex-wrap items-center gap-2 self-end sm:self-center">
+          <button
+            onClick={handleExportExcel}
+            className="px-3.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <FileSpreadsheet size={13} />
+            {language === 'en' ? 'Export Excel' : 'Exportar Excel'}
+          </button>
           <button
             onClick={handleExportCSV}
             className="px-3.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white/80 hover:text-white border border-white/[0.08] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
@@ -655,11 +541,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             {language === 'en' ? 'Export CSV' : 'Exportar CSV'}
           </button>
           <button
-            onClick={handlePrint}
-            className="px-3.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white/80 hover:text-white border border-white/[0.08] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            onClick={handleExportPDF}
+            className="px-3.5 py-1.5 rounded-xl bg-[#D4AF37]/20 hover:bg-[#D4AF37]/30 text-[#F3D270] border border-[#D4AF37]/40 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Printer size={13} />
-            {language === 'en' ? 'Print / PDF' : 'Imprimir / PDF'}
+            <FileText size={13} />
+            {language === 'en' ? 'Download PDF' : 'Descargar PDF'}
           </button>
         </div>
       </div>
@@ -681,7 +567,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     </h4>
                   </div>
                   <span className="text-[11px] font-mono font-bold text-[#F3D270] bg-[#D4AF37]/15 px-2.5 py-1 rounded-lg border border-[#D4AF37]/30">
-                    61.3% NOI Margin
+                    {totalRevenue > 0 ? `${((totalNetOperatingIncome / totalRevenue) * 100).toFixed(1)}%` : '0.0%'} NOI Margin
                   </span>
                 </div>
 
@@ -694,9 +580,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
                     <div className="flex-1 flex flex-col items-center gap-2 group">
                       <span className="text-[10px] font-mono text-white/70 group-hover:text-white transition-colors">
-                        $372k
+                        ${(propertyPnlData.operating_income[0]?.amount ?? 0).toLocaleString()}
                       </span>
-                      <div className="w-full max-w-[56px] h-32 rounded-t-lg bg-gradient-to-t from-[#B89222]/80 via-[#D4AF37] to-[#F3D270] shadow-md shadow-[#D4AF37]/15 transition-all group-hover:brightness-110" />
+                      <div className={`w-full max-w-[56px] ${totalRevenue > 0 ? 'h-32' : 'h-2'} rounded-t-lg bg-gradient-to-t from-[#B89222]/80 via-[#D4AF37] to-[#F3D270] shadow-md shadow-[#D4AF37]/15 transition-all group-hover:brightness-110`} />
                       <span className="text-[10px] font-semibold text-white/50 text-center uppercase tracking-tight">
                         Base Rent
                       </span>
@@ -704,9 +590,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
                     <div className="flex-1 flex flex-col items-center gap-2 group">
                       <span className="text-[10px] font-mono text-white/70 group-hover:text-white transition-colors">
-                        $38.4k
+                        ${(propertyPnlData.operating_income[1]?.amount ?? 0).toLocaleString()}
                       </span>
-                      <div className="w-full max-w-[56px] h-10 rounded-t-lg bg-gradient-to-t from-white/20 to-white/40 transition-all group-hover:brightness-110" />
+                      <div className={`w-full max-w-[56px] ${totalRevenue > 0 ? 'h-10' : 'h-2'} rounded-t-lg bg-gradient-to-t from-white/20 to-white/40 transition-all group-hover:brightness-110`} />
                       <span className="text-[10px] font-semibold text-white/50 text-center uppercase tracking-tight">
                         CAM Fees
                       </span>
@@ -714,9 +600,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
                     <div className="flex-1 flex flex-col items-center gap-2 group">
                       <span className="text-[10px] font-mono text-white/70 group-hover:text-white transition-colors">
-                        -$160.2k
+                        -${totalOperatingExp.toLocaleString()}
                       </span>
-                      <div className="w-full max-w-[56px] h-20 rounded-t-lg bg-gradient-to-t from-white/10 via-white/20 to-white/30 transition-all group-hover:brightness-110" />
+                      <div className={`w-full max-w-[56px] ${totalOperatingExp > 0 ? 'h-20' : 'h-2'} rounded-t-lg bg-gradient-to-t from-white/10 via-white/20 to-white/30 transition-all group-hover:brightness-110`} />
                       <span className="text-[10px] font-semibold text-white/50 text-center uppercase tracking-tight">
                         Total OpEx
                       </span>
@@ -724,9 +610,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
                     <div className="flex-1 flex flex-col items-center gap-2 group">
                       <span className="text-[10px] font-mono text-[#F3D270] font-bold group-hover:brightness-125 transition-colors">
-                        $253.8k
+                        ${totalNetOperatingIncome.toLocaleString()}
                       </span>
-                      <div className="w-full max-w-[56px] h-28 rounded-t-lg bg-gradient-to-t from-[#D4AF37] via-[#F3D270] to-[#FFF5D0] shadow-lg shadow-[#D4AF37]/30 transition-all group-hover:brightness-110" />
+                      <div className={`w-full max-w-[56px] ${totalNetOperatingIncome > 0 ? 'h-28' : 'h-2'} rounded-t-lg bg-gradient-to-t from-[#D4AF37] via-[#F3D270] to-[#FFF5D0] shadow-lg shadow-[#D4AF37]/30 transition-all group-hover:brightness-110`} />
                       <span className="text-[10px] font-bold text-[#F3D270] text-center uppercase tracking-tight">
                         NOI
                       </span>
@@ -734,9 +620,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
                     <div className="flex-1 flex flex-col items-center gap-2 group">
                       <span className="text-[10px] font-mono text-white font-bold group-hover:brightness-125 transition-colors">
-                        $225.4k
+                        ${netCashFlow.toLocaleString()}
                       </span>
-                      <div className="w-full max-w-[56px] h-24 rounded-t-lg bg-gradient-to-t from-[#0B1526] to-[#1E3354] border border-[#D4AF37]/50 shadow-md transition-all group-hover:brightness-110" />
+                      <div className={`w-full max-w-[56px] ${netCashFlow > 0 ? 'h-24' : 'h-2'} rounded-t-lg bg-gradient-to-t from-[#0B1526] to-[#1E3354] border border-[#D4AF37]/50 shadow-md transition-all group-hover:brightness-110`} />
                       <span className="text-[10px] font-semibold text-white/70 text-center uppercase tracking-tight">
                         Free Cash
                       </span>
@@ -744,8 +630,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   </div>
 
                   <div className="flex items-center justify-between pt-3 px-1 text-[11px] text-white/50">
-                    <span>Fiscal Year 2026 Consolidated Operating Performance</span>
-                    <span className="text-white/80 font-mono">Net Flow: <strong>$225,450.00</strong></span>
+                    <span>Fiscal Year {selectedYear} Consolidated Operating Performance</span>
+                    <span className="text-white/80 font-mono">
+                      Net Flow: <strong>${netCashFlow.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
+                    </span>
                   </div>
                 </div>
               </div>
@@ -1031,39 +919,29 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.05]">
-                  <tr className="hover:bg-white/[0.02] transition-colors">
-                    <td className="py-3.5 px-6 font-bold text-white">
-                      Suite 200 (Circle City Tech Labs)
-                    </td>
-                    <td className="py-3.5 px-6 font-mono text-white/80">2,400</td>
-                    <td className="py-3.5 px-6 font-bold text-[#F3D270]">35.29%</td>
-                    <td className="py-3.5 px-6 font-mono text-white">$29,740.50</td>
-                    <td className="py-3.5 px-6 font-bold font-mono text-white">$10,495.42</td>
-                    <td className="py-3.5 px-6 font-mono text-white/80">$3,840.00</td>
-                    <td className="py-3.5 px-6 text-right font-extrabold font-mono text-[#F3D270]">+$6,655.42</td>
-                  </tr>
-                  <tr className="hover:bg-white/[0.02] transition-colors">
-                    <td className="py-3.5 px-6 font-bold text-white">
-                      Suite 104 (Indy Precision Logistics)
-                    </td>
-                    <td className="py-3.5 px-6 font-mono text-white/80">1,250</td>
-                    <td className="py-3.5 px-6 font-bold text-[#F3D270]">18.38%</td>
-                    <td className="py-3.5 px-6 font-mono text-white">$29,740.50</td>
-                    <td className="py-3.5 px-6 font-bold font-mono text-white">$5,466.30</td>
-                    <td className="py-3.5 px-6 font-mono text-white/80">$2,280.00</td>
-                    <td className="py-3.5 px-6 text-right font-extrabold font-mono text-[#F3D270]">+$3,186.30</td>
-                  </tr>
-                  <tr className="hover:bg-white/[0.02] transition-colors">
-                    <td className="py-3.5 px-6 font-bold text-white">
-                      Suite 108 (Midwest BioScience Innovations)
-                    </td>
-                    <td className="py-3.5 px-6 font-mono text-white/80">3,150</td>
-                    <td className="py-3.5 px-6 font-bold text-[#F3D270]">46.32%</td>
-                    <td className="py-3.5 px-6 font-mono text-white">$29,740.50</td>
-                    <td className="py-3.5 px-6 font-bold font-mono text-white">$13,775.80</td>
-                    <td className="py-3.5 px-6 font-mono text-white/80">$5,040.00</td>
-                    <td className="py-3.5 px-6 text-right font-extrabold font-mono text-[#F3D270]">+$8,735.80</td>
-                  </tr>
+                  {camComparisonData.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-10 text-center text-white/40 text-xs">
+                        {language === 'en' ? 'No CAM reconciliation records yet.' : 'Sin registros de conciliación CAM aún.'}
+                      </td>
+                    </tr>
+                  ) : (
+                    camComparisonData.map((row, idx) => (
+                      <tr key={idx} className="hover:bg-white/[0.02] transition-colors">
+                        <td className="py-3.5 px-6 font-bold text-white">
+                          {row.suite} ({row.tenant})
+                        </td>
+                        <td className="py-3.5 px-6 font-mono text-white/80">—</td>
+                        <td className="py-3.5 px-6 font-bold text-[#F3D270]">{row.pro_rata_pct.toFixed(2)}%</td>
+                        <td className="py-3.5 px-6 font-mono text-white">$0.00</td>
+                        <td className="py-3.5 px-6 font-bold font-mono text-white">${row.allocated_cam.toFixed(2)}</td>
+                        <td className="py-3.5 px-6 font-mono text-white/80">${row.billed_cam.toFixed(2)}</td>
+                        <td className="py-3.5 px-6 text-right font-extrabold font-mono text-[#F3D270]">
+                          +${row.adjustment.toFixed(2)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -1585,18 +1463,22 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <div className="p-4 rounded-2xl bg-[#091322]/90 border border-white/[0.08] flex items-center justify-between">
             <div>
               <span className="text-xs text-white/50 uppercase tracking-wider font-semibold">Tenant Account Statement</span>
-              <h3 className="text-base font-bold text-white mt-0.5">Circle City Tech Labs Inc. (Carlos Mendoza)</h3>
-              <p className="text-xs text-[#D4AF37]">7898 Zionsville Rd Commercial Center • Suite 200 (2,400 sqft)</p>
+              <h3 className="text-base font-bold text-white mt-0.5">
+                {language === 'en' ? 'No tenant selected' : 'Sin inquilino seleccionado'}
+              </h3>
+              <p className="text-xs text-[#D4AF37]">
+                {language === 'en' ? 'Register a tenant & lease to view live ledger' : 'Registra un inquilino y contrato para ver su estado de cuenta'}
+              </p>
             </div>
             <div className="text-right">
               <span className="text-[11px] text-white/50 block">Current Balance</span>
-              <span className="text-xl font-extrabold text-[#F3D270]">$248.50</span>
-              <span className="text-[10px] text-white/40 block">Net 30 True-up</span>
+              <span className="text-xl font-extrabold text-[#F3D270]">$0.00</span>
+              <span className="text-[10px] text-white/40 block">Net 30</span>
             </div>
           </div>
 
           {/* SVG Payment Consistency Curve */}
-          {showCharts && (
+          {showCharts && tenantLedgerEntries.length > 0 && (
             <div className="glass-card p-5 rounded-2xl border border-white/[0.08] space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">

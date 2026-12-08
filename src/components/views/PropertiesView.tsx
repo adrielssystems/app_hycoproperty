@@ -43,7 +43,9 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
         currentFilter === 'ALL' ||
         currentFilter === 'all' ||
         currentFilter === 'properties' ||
-        p.type.toLowerCase() === currentFilter.toLowerCase();
+        (currentFilter.toLowerCase() === 'commercial'
+          ? ['commercial', 'industrial'].includes(String(p.type || '').toLowerCase())
+          : String(p.type || '').toLowerCase() === currentFilter.toLowerCase());
 
       const matchSearch =
         !searchQuery ||
@@ -166,7 +168,7 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
             <thead>
               <tr className="border-b border-white/[0.08] text-white/40 font-semibold uppercase tracking-wider text-[10px]">
                 <th className="py-3 px-3">{language === 'en' ? 'Suite / Unit' : 'Suite / Unidad'}</th>
-                <th className="py-3 px-3">{language === 'en' ? 'Building Complex' : 'Complejo / Edificio'}</th>
+                <th className="py-3 px-3">{language === 'en' ? 'Property' : 'Propiedad'}</th>
                 <th className="py-3 px-3">{language === 'en' ? 'Space Type' : 'Tipo de Espacio'}</th>
                 <th className="py-3 px-3">{language === 'en' ? 'Area (sqft)' : 'Área (sqft)'}</th>
                 <th className="py-3 px-3">{language === 'en' ? 'Monthly Rent' : 'Renta Mensual'}</th>

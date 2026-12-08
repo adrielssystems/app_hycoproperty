@@ -5,7 +5,7 @@ import { Building2, X, Save, Plus, Trash2, CheckCircle2 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import { MediaUploadProcessor } from './MediaUploadProcessor';
+import { MediaUploadProcessor, MediaGalleryItem } from './MediaUploadProcessor';
 import { useLanguage } from '@/context/LanguageContext';
 
 export interface PropertyData {
@@ -18,6 +18,7 @@ export interface PropertyData {
   available_units: number;
   image_url?: string | null;
   video_url?: string | null;
+  media_gallery?: MediaGalleryItem[];
 }
 
 interface PropertyModalProps {
@@ -44,6 +45,7 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
   const [availableUnits, setAvailableUnits] = useState(2);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [mediaGallery, setMediaGallery] = useState<MediaGalleryItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -51,12 +53,13 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
     if (propertyToEdit) {
       setName(propertyToEdit.name || '');
       setLegalName(propertyToEdit.legal_name || '');
-      setType(propertyToEdit.type || 'Commercial');
+      setType(propertyToEdit.type === 'Industrial' ? 'Commercial' : (propertyToEdit.type || 'Commercial'));
       setAddress(propertyToEdit.address || '');
       setTotalUnits(propertyToEdit.total_units || 0);
       setAvailableUnits(propertyToEdit.available_units || 0);
       setImageUrl(propertyToEdit.image_url || null);
       setVideoUrl(propertyToEdit.video_url || null);
+      setMediaGallery(Array.isArray(propertyToEdit.media_gallery) ? propertyToEdit.media_gallery : []);
     } else {
       setName('');
       setLegalName('');
@@ -66,6 +69,7 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
       setAvailableUnits(2);
       setImageUrl(null);
       setVideoUrl(null);
+      setMediaGallery([]);
     }
     setErrorMessage('');
   }, [propertyToEdit, isOpen]);
@@ -88,6 +92,7 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
         available_units: availableUnits,
         image_url: imageUrl,
         video_url: videoUrl,
+        media_gallery: mediaGallery,
       };
 
       const res = await fetch(url, {
@@ -119,91 +124,97 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
           ? (language === 'en' ? 'Edit Property & Media' : 'Editar Propiedad y Multimedia')
           : (language === 'en' ? 'Register New Property' : 'Registrar Nueva Propiedad')
       }
-      maxWidth="lg"
+      maxWidth="3xl"
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} className="space-y-4">
         {errorMessage && (
           <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
             {errorMessage}
           </div>
         )}
 
-        {/* Basic Info Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Input
-            label={language === 'en' ? 'Property Name' : 'Nombre de la Propiedad'}
-            placeholder="e.g. HYCO Tower Plaza"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left Column: Property Details */}
+          <div className="lg:col-span-7 space-y-4">
+            {/* Property Name (Full Width) */}
+            <Input
+              label={language === 'en' ? 'Property Name' : 'Nombre de la Propiedad'}
+              placeholder="e.g. HYCO Tower Plaza"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
 
-          <div className="w-full">
-            <label className="block text-xs font-medium text-white/70 mb-1.5">
-              {language === 'en' ? 'Portfolio Category' : 'Categoría del Portafolio'}
-            </label>
-            <select
-              value={type}
-              onChange={(e) => setType(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl glass-input text-xs sm:text-sm text-white focus:outline-none focus:border-[#D4AF37]/50"
-            >
-              <option value="Commercial" className="bg-[#0B1526] text-white">Commercial (Oficinas & Retail)</option>
-              <option value="Industrial" className="bg-[#0B1526] text-white">Industrial (Logística & Bodegas)</option>
-              <option value="Residential" className="bg-[#0B1526] text-white">Residential (Residencial & Suites)</option>
-            </select>
+            {/* Category (Full Width below Property Name) */}
+            <div className="w-full">
+              <label className="block text-xs font-medium text-white/70 mb-1.5">
+                {language === 'en' ? 'Category' : 'Categoría'}
+              </label>
+              <select
+                value={type}
+                onChange={(e) => setType(e.target.value)}
+                className="w-full px-3.5 py-3 rounded-xl glass-input text-xs sm:text-sm text-white focus:outline-none focus:border-[#D4AF37]/50"
+              >
+                <option value="Commercial" className="bg-[#0B1526] text-white">Commercial (Offices, Retail &amp; Industrial)</option>
+                <option value="Residential" className="bg-[#0B1526] text-white">Residential (Suites &amp; Housing)</option>
+              </select>
+            </div>
+
+            <Input
+              label={language === 'en' ? 'Building Name' : 'Nombre del Edificio'}
+              placeholder="e.g. HYCO Zionsville Holdings LLC"
+              value={legalName}
+              onChange={(e) => setLegalName(e.target.value)}
+            />
+
+            <Input
+              label={language === 'en' ? 'Street Address & City' : 'Dirección y Ubicación'}
+              placeholder="e.g. 7898 Zionsville Rd, Indianapolis, IN 46268"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              required
+            />
+
+            {/* Units Configuration */}
+            <div className="grid grid-cols-2 gap-4">
+              <Input
+                label={language === 'en' ? 'Total Suites' : 'Total de Suites'}
+                type="number"
+                min="1"
+                value={String(totalUnits)}
+                onChange={(e) => setTotalUnits(parseInt(e.target.value, 10) || 0)}
+                required
+              />
+
+              <Input
+                label={language === 'en' ? 'Available for Lease' : 'Suites Disponibles'}
+                type="number"
+                min="0"
+                max={String(totalUnits)}
+                value={String(availableUnits)}
+                onChange={(e) => setAvailableUnits(parseInt(e.target.value, 10) || 0)}
+                required
+              />
+            </div>
           </div>
-        </div>
 
-        <Input
-          label={language === 'en' ? 'Legal / Registered Building Name' : 'Nombre Legal / de Registro del Edificio'}
-          placeholder="e.g. HYCO Zionsville Holdings LLC"
-          value={legalName}
-          onChange={(e) => setLegalName(e.target.value)}
-        />
+          {/* Right Column: Integrated Image & Video Processor */}
+          <div className="lg:col-span-5">
+            <label className="block text-xs font-semibold text-[#F3D270] mb-2 flex items-center gap-1.5">
+              <Building2 size={14} />
+              <span>{language === 'en' ? 'Property Media' : 'Multimedia de la Propiedad'}</span>
+            </label>
 
-        <Input
-          label={language === 'en' ? 'Street Address & City' : 'Dirección y Ubicación'}
-          placeholder="e.g. 7898 Zionsville Rd, Indianapolis, IN 46268"
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          required
-        />
-
-        {/* Units Configuration */}
-        <div className="grid grid-cols-2 gap-4">
-          <Input
-            label={language === 'en' ? 'Total Suites' : 'Total de Suites'}
-            type="number"
-            min="1"
-            value={String(totalUnits)}
-            onChange={(e) => setTotalUnits(parseInt(e.target.value, 10) || 0)}
-            required
-          />
-
-          <Input
-            label={language === 'en' ? 'Available for Lease' : 'Suites Disponibles'}
-            type="number"
-            min="0"
-            max={String(totalUnits)}
-            value={String(availableUnits)}
-            onChange={(e) => setAvailableUnits(parseInt(e.target.value, 10) || 0)}
-            required
-          />
-        </div>
-
-        {/* INTEGRATED IMAGE & VIDEO PROCESSOR */}
-        <div className="pt-2">
-          <label className="block text-xs font-semibold text-[#F3D270] mb-2 flex items-center gap-1.5">
-            <Building2 size={14} />
-            <span>{language === 'en' ? 'Property Media' : 'Multimedia de la Propiedad'}</span>
-          </label>
-
-          <MediaUploadProcessor
-            initialImageUrl={imageUrl}
-            initialVideoUrl={videoUrl}
-            onImageChange={setImageUrl}
-            onVideoChange={setVideoUrl}
-          />
+            <MediaUploadProcessor
+              key={`${propertyToEdit?.id ?? 'new'}-${isOpen ? 'open' : 'closed'}`}
+              initialImageUrl={imageUrl}
+              initialVideoUrl={videoUrl}
+              initialGallery={mediaGallery}
+              onImageChange={setImageUrl}
+              onVideoChange={setVideoUrl}
+              onGalleryChange={setMediaGallery}
+            />
+          </div>
         </div>
 
         {/* Submit Actions */}
@@ -222,11 +233,13 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
             isLoading={isSubmitting}
             className="px-6 py-2.5 text-xs font-bold"
           >
-            <Save size={14} className="mr-1.5" />
-            <span>
-              {isEditing
-                ? (language === 'en' ? 'Update Property' : 'Guardar Cambios')
-                : (language === 'en' ? 'Create Property' : 'Crear Propiedad')}
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <Save size={14} />
+              <span>
+                {isEditing
+                  ? (language === 'en' ? 'Update' : 'Guardar')
+                  : (language === 'en' ? 'Create' : 'Crear')}
+              </span>
             </span>
           </Button>
         </div>

@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Users,
   Mail,
   Phone,
   Building2,
+  MapPin,
   Calendar,
   FileText,
   CheckCircle2,
@@ -13,10 +14,15 @@ import {
   AlertCircle,
   Sliders,
   MessageSquare,
+  Plus,
+  Copy,
+  ExternalLink,
+  PenTool,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
 import { LeaseOverridesModal } from '@/components/billing/LeaseOverridesModal';
+import { NewLeaseModal } from '@/components/tenants/NewLeaseModal';
 
 interface Tenant {
   id: number;
@@ -25,11 +31,14 @@ interface Tenant {
   email: string;
   phone: string;
   property_name: string;
+  property_address?: string;
   suite_number: string;
   monthly_rent: number | string;
   cam_fee?: number | string;
   lease_start: string;
   lease_end: string;
+  rent_increase_pct?: number | string;
+  next_rent_increase_date?: string;
   qbo_customer_id: string;
   status: string;
 }
@@ -43,96 +52,47 @@ const getDaysRemaining = (leaseEnd: string): number => {
 
 interface TenantsViewProps {
   tenants: Tenant[];
+  properties?: any[];
+  units?: any[];
   currentFilter?: string;
   searchQuery?: string;
   onOpenNewSuite?: () => void;
+  onRefreshData?: () => void;
 }
 
 export const TenantsView: React.FC<TenantsViewProps> = ({
   tenants,
+  properties = [],
+  units = [],
   currentFilter = 'ALL',
   searchQuery = '',
   onOpenNewSuite,
+  onRefreshData,
 }) => {
   const { language } = useLanguage();
   const { success: toastSuccess, info: toastInfo, warning: toastWarning } = useToast();
   const [selectedTenantForOverrides, setSelectedTenantForOverrides] = useState<any | null>(null);
+  const [isNewLeaseModalOpen, setIsNewLeaseModalOpen] = useState(false);
+  const [agreements, setAgreements] = useState<any[]>([]);
 
-  // Fallback seed tenants if empty
+  const loadAgreements = useCallback(async () => {
+    try {
+      const res = await fetch('/api/lease-agreements');
+      const data = await res.json();
+      if (data.success && Array.isArray(data.agreements)) {
+        setAgreements(data.agreements);
+      }
+    } catch {
+      // Ignore if unauthenticated in preview
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAgreements();
+  }, [loadAgreements]);
+
   const activeTenantsList: Tenant[] = useMemo(() => {
-    if (tenants && tenants.length > 0) return tenants;
-    return [
-      {
-        id: 1,
-        name: 'Carlos Mendoza',
-        company: 'Circle City Tech Labs LLC',
-        email: 'carlos@circlecitytech.com',
-        phone: '+1 (317) 555-0192',
-        property_name: '7898 Zionsville Rd Commercial Center',
-        suite_number: 'Suite 200',
-        monthly_rent: 3600,
-        lease_start: '2025-01-01',
-        lease_end: '2027-12-31',
-        qbo_customer_id: 'ACCT-8801',
-        status: 'ACTIVE',
-      },
-      {
-        id: 2,
-        name: 'Elena Rostova',
-        company: 'Midwest Logistics Partners',
-        email: 'e.rostova@midwestlogistics.com',
-        phone: '+1 (317) 555-0144',
-        property_name: 'Park 100 Industrial Center',
-        suite_number: 'Warehouse Bay 4-A',
-        monthly_rent: 8500,
-        lease_start: '2025-06-01',
-        lease_end: '2028-05-31',
-        qbo_customer_id: 'ACCT-8802',
-        status: 'ACTIVE',
-      },
-      {
-        id: 3,
-        name: 'Marcus Sterling',
-        company: 'Hoosier Supply Chain Corp',
-        email: 'msterling@hoosiersupply.com',
-        phone: '+1 (317) 555-0188',
-        property_name: 'Morris Street Flex & Service Hub',
-        suite_number: 'Flex Bay 12-B',
-        monthly_rent: 4400,
-        lease_start: '2024-09-01',
-        lease_end: '2027-08-31',
-        qbo_customer_id: 'ACCT-8803',
-        status: 'ACTIVE',
-      },
-      {
-        id: 4,
-        name: 'Sofia Alarcon',
-        company: 'Meridian Wellness Center',
-        email: 'salarcon@meridianwellness.org',
-        phone: '+1 (317) 555-0112',
-        property_name: 'Meridian North Executive Suites',
-        suite_number: 'Suite 310',
-        monthly_rent: 2850,
-        lease_start: '2026-03-01',
-        lease_end: '2027-02-28',
-        qbo_customer_id: 'ACCT-8804',
-        status: 'RENEWAL_DUE',
-      },
-      {
-        id: 5,
-        name: 'David Sun',
-        company: 'Apex BioTech Dynamics',
-        email: 'dsun@apexbiodynamics.com',
-        phone: '+1 (317) 555-0277',
-        property_name: '7898 Zionsville Rd Commercial Center',
-        suite_number: 'Suite 104',
-        monthly_rent: 2100,
-        lease_start: '2025-11-01',
-        lease_end: '2027-10-31',
-        qbo_customer_id: 'ACCT-8805',
-        status: 'ACTIVE',
-      },
-    ];
+    return Array.isArray(tenants) ? tenants : [];
   }, [tenants]);
 
   const filteredTenants = useMemo(() => {
@@ -143,6 +103,7 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
         item.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.property_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (item.property_address && item.property_address.toLowerCase().includes(searchQuery.toLowerCase())) ||
         item.suite_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.qbo_customer_id.toLowerCase().includes(searchQuery.toLowerCase());
 
@@ -163,6 +124,91 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
 
   return (
     <div className="space-y-6 w-full">
+      {/* Top Action Bar: New Lease (Templates & Native E-Signature) */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="text-xs text-white/60">
+          {language === 'en'
+            ? `${filteredTenants.length} active lease records • Native E-Signature & Auto-Population enabled`
+            : `${filteredTenants.length} contratos activos • Firma Electrónica Nativa habilitada`}
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsNewLeaseModalOpen(true)}
+          className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#F3D270] via-[#D4AF37] to-[#B89222] text-[#070D18] text-xs font-bold shadow-lg shadow-[#D4AF37]/20 hover:brightness-110 transition-all cursor-pointer flex items-center gap-1.5"
+        >
+          <Plus size={15} strokeWidth={2.5} />
+          <span>{language === 'en' ? 'New Lease (Templates & E-Sign)' : 'Nuevo Contrato (Plantillas & Firma)'}</span>
+        </button>
+      </div>
+
+      {/* Pending / Executed E-Signature Leases Strip */}
+      {agreements.length > 0 && (
+        <div className="glass-card rounded-2xl p-4 border border-white/[0.08] space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-bold text-[#F3D270] uppercase tracking-wider flex items-center gap-1.5">
+              <PenTool size={13} />
+              {language === 'en' ? 'Digital Lease Agreements (Native E-Signature)' : 'Contratos Digitales (Firma Nativa)'}
+            </h3>
+            <span className="text-[11px] font-mono text-white/45">{agreements.length}</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {agreements.slice(0, 6).map((ag) => {
+              const signUrl = `/sign/${ag.signing_token}`;
+              return (
+                <div
+                  key={ag.id}
+                  className="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06] flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-white truncate">
+                      {ag.tenant_name} <span className="text-white/40 font-normal">({ag.lease_type})</span>
+                    </div>
+                    <div className="text-[10px] text-white/50 truncate">
+                      {ag.property_name} • {ag.suite_number}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        ag.status === 'SIGNED'
+                          ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                          : 'bg-amber-500/15 text-[#F3D270] border border-amber-500/30'
+                      }`}
+                    >
+                      {ag.status}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const full = `${window.location.origin}${signUrl}`;
+                        navigator.clipboard?.writeText(full).catch(() => {});
+                        toastInfo(
+                          language === 'en' ? 'Signing link copied.' : 'Enlace de firma copiado.',
+                          'E-Signature Link'
+                        );
+                      }}
+                      className="p-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-white/70 cursor-pointer"
+                      title={language === 'en' ? 'Copy Signing Link' : 'Copiar Enlace'}
+                    >
+                      <Copy size={12} />
+                    </button>
+                    <a
+                      href={signUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="p-1.5 rounded-lg bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 text-[#F3D270]"
+                      title={language === 'en' ? 'Open E-Sign Page' : 'Abrir Página de Firma'}
+                    >
+                      <ExternalLink size={12} />
+                    </a>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Tenants List / Table */}
       <div className="glass-card rounded-2xl border border-white/[0.08] overflow-hidden">
         {/* Desktop Table */}
@@ -174,8 +220,8 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
                 <th className="py-4 px-6">{language === 'en' ? 'Property & Suite' : 'Propiedad y Suite'}</th>
                 <th className="py-4 px-6">{language === 'en' ? 'Contact Info' : 'Contacto'}</th>
                 <th className="py-4 px-6">{language === 'en' ? 'Monthly Rent' : 'Renta Mensual'}</th>
-                <th className="py-4 px-6">{language === 'en' ? 'Lease Term' : 'Plazo Contrato'}</th>
-                <th className="py-4 px-6">{language === 'en' ? 'Status & ID' : 'Estado & ID'}</th>
+                <th className="py-4 px-6">{language === 'en' ? 'Lease Info' : 'Info del Contrato'}</th>
+                <th className="py-4 px-6">{language === 'en' ? 'Status & QBO ID' : 'Estado & QBO ID'}</th>
                 <th className="py-4 px-6 text-right">{language === 'en' ? 'Actions' : 'Acciones'}</th>
               </tr>
             </thead>
@@ -197,13 +243,19 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
                     </div>
                   </td>
 
-                  {/* Property & Suite */}
+                  {/* Property, Address & Suite */}
                   <td className="py-4 px-6">
                     <div className="flex items-center gap-2">
-                      <Building2 size={14} className="text-[#D4AF37]" />
+                      <Building2 size={14} className="text-[#D4AF37] shrink-0" />
                       <span className="font-medium text-white">{item.property_name}</span>
                     </div>
-                    <span className="inline-block mt-0.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/[0.06] text-white/70">
+                    {item.property_address && (
+                      <div className="flex items-center gap-1 text-[10px] text-white/50 mt-0.5">
+                        <MapPin size={10} className="text-white/40 shrink-0" />
+                        <span>{item.property_address}</span>
+                      </div>
+                    )}
+                    <span className="inline-block mt-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/[0.06] text-white/70">
                       {item.suite_number}
                     </span>
                   </td>
@@ -255,7 +307,7 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
                             <Calendar size={13} className="text-white/40" />
                             <span>{item.lease_start} &rarr; {item.lease_end}</span>
                           </div>
-                          <div className="mt-1">
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
                             <span
                               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                 days > 90
@@ -271,6 +323,12 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
                                 : language === 'en'
                                 ? 'Expired'
                                 : 'Vencido'}
+                            </span>
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#D4AF37]/10 text-[#F3D270] border border-[#D4AF37]/25 font-mono">
+                              +{Number(item.rent_increase_pct ?? 3).toFixed(1)}% / {language === 'en' ? 'yr' : 'año'}
+                              {item.next_rent_increase_date
+                                ? ` · ${String(item.next_rent_increase_date).slice(0, 10)}`
+                                : ''}
                             </span>
                           </div>
                         </div>
@@ -293,7 +351,7 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
                         </span>
                       )}
                       <span className="text-[10px] text-white/40 font-mono tracking-tight">
-                        {item.qbo_customer_id.replace('QBO-', 'ACCT-')}
+                        QBO ID: {item.qbo_customer_id.replace('QBO-', 'ACCT-')}
                       </span>
                     </div>
                   </td>
@@ -380,9 +438,14 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
                 </div>
               </div>
 
-              <div className="text-[11px] text-white/70 flex items-center justify-between">
-                <span>{item.property_name}</span>
-                <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-white/80 font-bold">{item.suite_number}</span>
+              <div className="text-[11px] text-white/70 flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-medium text-white/80">{item.property_name}</div>
+                  {item.property_address && (
+                    <div className="text-[10px] text-white/50">{item.property_address}</div>
+                  )}
+                </div>
+                <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-white/80 font-bold shrink-0">{item.suite_number}</span>
               </div>
 
               <div className="flex items-center justify-between pt-2 border-t border-white/[0.04] text-[11px]">
@@ -419,7 +482,14 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
                     <Sliders size={12} />
                   </button>
                   <button
-                    onClick={() => alert(`Expediente de ${item.name}`)}
+                    onClick={() =>
+                      toastInfo(
+                        language === 'en'
+                          ? `Opening lease file for ${item.name} (${item.suite_number})`
+                          : `Abriendo expediente de contrato para ${item.name} (${item.suite_number})`,
+                        language === 'en' ? 'Lease Agreement' : 'Contrato de Arrendamiento'
+                      )
+                    }
                     className="p-1.5 rounded-lg bg-white/[0.06] text-white/70"
                     title="Contrato"
                   >
@@ -440,6 +510,18 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
           tenant={selectedTenantForOverrides}
         />
       )}
+
+      {/* New Lease & Templates Modal */}
+      <NewLeaseModal
+        isOpen={isNewLeaseModalOpen}
+        onClose={() => setIsNewLeaseModalOpen(false)}
+        properties={properties}
+        units={units}
+        onSuccess={() => {
+          void loadAgreements();
+          onRefreshData?.();
+        }}
+      />
     </div>
   );
 };

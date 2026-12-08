@@ -242,9 +242,12 @@ export default function DashboardPage() {
           {currentTab === 'tenants' && (
             <TenantsView
               tenants={tenants}
+              properties={properties}
+              units={units}
               currentFilter={currentFilter}
               searchQuery={searchQuery}
               onOpenNewSuite={() => setIsNewSuiteModalOpen(true)}
+              onRefreshData={loadDashboardData}
             />
           )}
 
@@ -252,6 +255,8 @@ export default function DashboardPage() {
             <BillingView
               invoices={invoices}
               stats={stats}
+              properties={properties}
+              tenants={tenants}
               currentFilter={currentFilter}
               searchQuery={searchQuery}
               onRefresh={loadDashboardData}

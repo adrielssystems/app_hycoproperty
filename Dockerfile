@@ -36,6 +36,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 
+RUN apk add --no-cache libc6-compat ffmpeg
+
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
@@ -43,9 +45,9 @@ RUN adduser --system --uid 1001 nextjs
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/src/lib/schema.sql ./src/lib/schema.sql
 
-# Set up cache directory permissions
-RUN mkdir -p .next
-RUN chown -R nextjs:nodejs .next
+# Set up cache and persistent media storage directories
+RUN mkdir -p .next /app/storage/images /app/storage/videos /app/storage/tmp
+RUN chown -R nextjs:nodejs .next /app/storage
 
 # Copy standalone build
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./

@@ -56,11 +56,10 @@ export const Header: React.FC<HeaderProps> = ({
   const { t, language } = useLanguage();
   const { info: toastInfo, success: toastSuccess } = useToast();
 
-  // Properties portfolio filters
+  // Properties portfolio filters (Commercial unified with Industrial + Residential)
   const propertyFilters = [
     { id: 'ALL', label: language === 'en' ? 'All Portfolios' : 'Todos' },
     { id: 'Commercial', label: language === 'en' ? 'Commercial' : 'Comerciales' },
-    { id: 'Industrial', label: language === 'en' ? 'Industrial' : 'Industriales' },
     { id: 'Residential', label: language === 'en' ? 'Residential' : 'Residenciales' },
   ];
 
@@ -90,7 +89,7 @@ export const Header: React.FC<HeaderProps> = ({
   const reportFilters = [
     { id: 'ALL', label: language === 'en' ? 'All Portfolios' : 'Todo el Portafolio' },
     { id: 'Commercial', label: language === 'en' ? 'Commercial' : 'Comercial' },
-    { id: 'Industrial', label: language === 'en' ? 'Industrial' : 'Industrial' },
+    { id: 'Residential', label: language === 'en' ? 'Residential' : 'Residencial' },
     { id: 'GAAP', label: language === 'en' ? 'GAAP Audited' : 'Auditado GAAP' },
   ];
 
@@ -104,7 +103,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   // Surveillance property filters
   const surveillanceFilters = [
-    { id: 'ALL', label: language === 'en' ? 'All Complexes' : 'Todos los Complejos' },
+    { id: 'ALL', label: language === 'en' ? 'All Properties' : 'Todas las Propiedades' },
     { id: 'zionsville', label: 'Zionsville Rd' },
     { id: 'park100', label: 'Park 100' },
     { id: 'morris', label: 'Morris St' },
@@ -191,7 +190,7 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="flex items-center gap-1.5 shrink-0">
                 <Building2 size={16} className="text-[#F3D270]" />
                 <span className="font-bold text-xs sm:text-base text-white tracking-tight whitespace-nowrap">
-                  {language === 'en' ? 'Properties' : 'Propiedades'}
+                  {language === 'en' ? 'Portfolio' : 'Portafolio'}
                 </span>
               </div>
             </div>
@@ -210,8 +209,8 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          {/* Row 2: Filter Pills & Search Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 w-full">
+          {/* Row 2: Filter Pills & Search Bar (left-aligned) */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-start gap-3 w-full">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none w-full sm:w-auto">
               {propertyFilters.map((f) => {
                 const isActive = currentFilter === f.id;
@@ -277,8 +276,8 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          {/* Row 2: Filter Pills & Search Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 w-full">
+          {/* Row 2: Filter Pills & Search Bar (left-aligned) */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-start gap-3 w-full">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none w-full sm:w-auto">
               {tenantFilters.map((f) => {
                 const isActive = currentFilter === f.id;
@@ -347,8 +346,8 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          {/* Row 2: Filter Pills & Search Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 w-full">
+          {/* Row 2: Filter Pills & Search Bar (left-aligned) */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-start gap-3 w-full">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none w-full sm:w-auto">
               {billingFilters.map((f) => {
                 const isActive = currentFilter === f.id;
@@ -414,8 +413,8 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          {/* Row 2: Filter Pills & Search Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 w-full">
+          {/* Row 2: Filter Pills & Search Bar (left-aligned) */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-start gap-3 w-full">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none w-full sm:w-auto">
               {maintenanceFilters.map((f) => {
                 const isActive = currentFilter === f.id;
@@ -482,8 +481,8 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          {/* Row 2: Filter Pills & Search Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 w-full">
+          {/* Row 2: Filter Pills & Search Bar (left-aligned) */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-start gap-3 w-full">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none w-full sm:w-auto">
               {reportFilters.map((f) => {
                 const isActive = currentFilter === f.id;
@@ -545,39 +544,6 @@ export const Header: React.FC<HeaderProps> = ({
               {renderRightUtilities()}
             </div>
           </div>
-
-          {/* Row 2: Filter Pills & Search Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 w-full">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none w-full sm:w-auto">
-              {settingsFilters.map((f) => {
-                const isActive = currentFilter === f.id;
-                return (
-                  <button
-                    key={f.id}
-                    onClick={() => onFilterChange(f.id)}
-                    className={`px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                      isActive
-                        ? 'bg-white text-[#080F1D] font-bold shadow-md'
-                        : 'bg-white/[0.04] text-white/60 hover:text-white hover:bg-white/[0.08] border border-white/[0.05]'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="relative w-full sm:w-64">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder={language === 'en' ? 'Search user or email...' : 'Buscar usuario o correo...'}
-                className="w-full pl-9 pr-3 py-1.5 rounded-xl glass-input text-xs text-white placeholder-white/30"
-              />
-            </div>
-          </div>
         </div>
       )}
 
@@ -613,8 +579,8 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          {/* Row 2: Filter Pills & Search Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 w-full">
+          {/* Row 2: Filter Pills & Search Bar (left-aligned) */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-start gap-3 w-full">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none w-full sm:w-auto">
               {surveillanceFilters.map((f) => {
                 const isActive = currentFilter === f.id;

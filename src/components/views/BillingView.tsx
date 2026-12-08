@@ -124,6 +124,8 @@ interface CAMReconciliationData {
 interface BillingViewProps {
   invoices: Invoice[];
   stats: any;
+  properties?: any[];
+  tenants?: any[];
   currentFilter?: string;
   searchQuery?: string;
   onRefresh?: () => void;
@@ -132,6 +134,8 @@ interface BillingViewProps {
 export const BillingView: React.FC<BillingViewProps> = ({
   invoices,
   stats,
+  properties = [],
+  tenants = [],
   currentFilter = 'ALL',
   searchQuery = '',
   onRefresh,
@@ -158,6 +162,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
   // Common filters
   const [selectedPropertyId, setSelectedPropertyId] = useState<number>(1);
   const [selectedYear, setSelectedYear] = useState<number>(2026);
+  const [invoiceCompanyFilter, setInvoiceCompanyFilter] = useState<string>('ALL');
+  const [invoiceAddressFilter, setInvoiceAddressFilter] = useState<string>('ALL');
 
   // Sub-tab 2: Expenses State
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
@@ -206,72 +212,50 @@ export const BillingView: React.FC<BillingViewProps> = ({
     };
   }, []);
 
-  // Fallback invoices
   const fallbackInvoices: Invoice[] = useMemo(() => {
     if (liveInvoices.length > 0) return liveInvoices;
     if (invoices && invoices.length > 0) return invoices;
-    return [
-      {
-        id: 101,
-        invoice_number: 'INV-2027-001',
-        qbo_invoice_id: 'REC-99401',
-        tenant_name: 'Carlos Mendoza (Circle City Tech)',
-        suite_reference: 'Suite 200 (Zionsville Rd)',
-        amount: 3600.0,
-        due_date: '2027-02-01',
-        status: 'PAID',
-        paid_at: '2027-02-01 09:30',
-      },
-      {
-        id: 102,
-        invoice_number: 'INV-2027-002',
-        qbo_invoice_id: 'REC-99402',
-        tenant_name: 'Elena Rostova (Midwest Logistics)',
-        suite_reference: 'Warehouse Bay 4-A (Park 100)',
-        amount: 8500.0,
-        due_date: '2027-02-05',
-        status: 'PAID',
-        paid_at: '2027-02-04 14:15',
-      },
-      {
-        id: 103,
-        invoice_number: 'INV-2027-003',
-        qbo_invoice_id: 'REC-99403',
-        tenant_name: 'Marcus Sterling (Hoosier Supply Chain)',
-        suite_reference: 'Flex Bay 12-B (Morris St)',
-        amount: 4400.0,
-        due_date: '2027-02-10',
-        status: 'PENDING',
-        paid_at: null,
-      },
-      {
-        id: 104,
-        invoice_number: 'INV-2027-004',
-        qbo_invoice_id: 'REC-99404',
-        tenant_name: 'Sofia Alarcon (Meridian Wellness)',
-        suite_reference: 'Suite 310 (Meridian North)',
-        amount: 2850.0,
-        due_date: '2027-02-15',
-        status: 'PENDING',
-        paid_at: null,
-      },
-      {
-        id: 105,
-        invoice_number: 'INV-2027-005',
-        qbo_invoice_id: 'REC-99405',
-        tenant_name: 'David Sun (Apex BioTech)',
-        suite_reference: 'Suite 104 (Zionsville Rd)',
-        amount: 2100.0,
-        due_date: '2027-02-01',
-        status: 'PAID',
-        paid_at: '2027-01-28 17:00',
-      },
-    ];
+    return [];
   }, [liveInvoices, invoices]);
+
+  const companyFilterOptions = useMemo(() => {
+    const items = new Map<string, string>();
+    tenants.forEach((t: any) => {
+      const comp = String(t.company || t.name || '').trim();
+      const prop = String(t.property_name || '').trim();
+      if (comp) {
+        items.set(comp, prop ? `${comp} — ${prop}` : comp);
+      }
+    });
+    return Array.from(items.entries()).map(([value, label]) => ({ value, label }));
+  }, [tenants]);
+
+  const addressFilterOptions = useMemo(() => {
+    const set = new Set<string>();
+    properties.forEach((p: any) => {
+      if (p.address) set.add(String(p.address).trim());
+    });
+    tenants.forEach((t: any) => {
+      if (t.property_address) set.add(String(t.property_address).trim());
+    });
+    return Array.from(set);
+  }, [properties, tenants]);
 
   const filteredInvoices = useMemo(() => {
     return fallbackInvoices.filter((inv) => {
       const qboIdStr = (inv.qbo_invoice_id || '').toLowerCase();
+      const matchedTenant = tenants.find(
+        (t: any) =>
+          inv.tenant_name.toLowerCase().includes(String(t.name || '').toLowerCase()) ||
+          (t.company && inv.tenant_name.toLowerCase().includes(String(t.company).toLowerCase()))
+      );
+      const matchedProp = properties.find(
+        (p: any) =>
+          inv.suite_reference.toLowerCase().includes(String(p.name || '').toLowerCase()) ||
+          (matchedTenant?.property_name &&
+            String(p.name || '').toLowerCase() === String(matchedTenant.property_name).toLowerCase())
+      );
+
       const matchSearch =
         !searchQuery ||
         inv.invoice_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -286,9 +270,23 @@ export const BillingView: React.FC<BillingViewProps> = ({
         currentFilter === 'invoices' ||
         inv.status === currentFilter;
 
-      return matchSearch && matchStatus;
+      const matchCompany =
+        invoiceCompanyFilter === 'ALL' ||
+        inv.tenant_name.toLowerCase().includes(invoiceCompanyFilter.toLowerCase()) ||
+        (matchedTenant?.company &&
+          String(matchedTenant.company).toLowerCase() === invoiceCompanyFilter.toLowerCase());
+
+      const matchAddress =
+        invoiceAddressFilter === 'ALL' ||
+        (matchedProp?.address &&
+          String(matchedProp.address).toLowerCase() === invoiceAddressFilter.toLowerCase()) ||
+        (matchedTenant?.property_address &&
+          String(matchedTenant.property_address).toLowerCase() === invoiceAddressFilter.toLowerCase()) ||
+        inv.suite_reference.toLowerCase().includes(invoiceAddressFilter.split(',')[0].toLowerCase());
+
+      return matchSearch && matchStatus && matchCompany && matchAddress;
     });
-  }, [fallbackInvoices, searchQuery, currentFilter]);
+  }, [fallbackInvoices, searchQuery, currentFilter, invoiceCompanyFilter, invoiceAddressFilter, tenants, properties]);
 
   const handleSyncInvoiceToQbo = async (inv: Invoice) => {
     setBusyInvoiceId(inv.id);
@@ -616,7 +614,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
         <div className="space-y-4">
           {/* Action Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
                   qboConnected
@@ -633,6 +631,39 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   ? 'QBO Disconnected (Local Mode)'
                   : 'QBO Desconectado (Modo Local)'}
               </span>
+
+              <select
+                value={invoiceCompanyFilter}
+                onChange={(e) => setInvoiceCompanyFilter(e.target.value)}
+                className="text-xs bg-black/40 border border-white/[0.1] rounded-xl px-3 py-1.5 text-white focus:outline-none focus:border-[#D4AF37]"
+                title={language === 'en' ? 'Filter by Company & Property' : 'Filtrar por Compañía y Propiedad'}
+              >
+                <option value="ALL">
+                  {language === 'en' ? 'All Companies (Tenant — Property)' : 'Todas las Compañías (Inquilino — Propiedad)'}
+                </option>
+                {companyFilterOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={invoiceAddressFilter}
+                onChange={(e) => setInvoiceAddressFilter(e.target.value)}
+                className="text-xs bg-black/40 border border-white/[0.1] rounded-xl px-3 py-1.5 text-white focus:outline-none focus:border-[#D4AF37]"
+                title={language === 'en' ? 'Filter by Property Address' : 'Filtrar por Dirección'}
+              >
+                <option value="ALL">
+                  {language === 'en' ? 'All Property Addresses' : 'Todas las Direcciones'}
+                </option>
+                {addressFilterOptions.map((addr) => (
+                  <option key={addr} value={addr}>
+                    {addr}
+                  </option>
+                ))}
+              </select>
+
               <span className="text-[11px] font-mono text-white/45">
                 {filteredInvoices.length} {language === 'en' ? 'invoices' : 'facturas'}
               </span>
@@ -668,12 +699,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-white/[0.06] bg-white/[0.02] text-[11px] font-semibold text-white/50 uppercase tracking-wider">
-                    <th className="py-4 px-6">{language === 'en' ? 'Invoice / QBO Ref' : 'Factura / Ref QBO'}</th>
-                    <th className="py-4 px-6">{language === 'en' ? 'Tenant / Recipient' : 'Inquilino / Receptor'}</th>
-                    <th className="py-4 px-6">{language === 'en' ? 'Suite / Property' : 'Suite / Propiedad'}</th>
-                    <th className="py-4 px-6">{language === 'en' ? 'Amount (USD)' : 'Monto (USD)'}</th>
+                    <th className="py-4 px-6">{language === 'en' ? 'Invoice #' : 'Factura #'}</th>
+                    <th className="py-4 px-6">{language === 'en' ? 'Tenant' : 'Inquilino'}</th>
+                    <th className="py-4 px-6">{language === 'en' ? 'Property / Suite' : 'Propiedad / Suite'}</th>
+                    <th className="py-4 px-6">{language === 'en' ? 'Amount' : 'Monto'}</th>
                     <th className="py-4 px-6">{language === 'en' ? 'Due Date' : 'Vencimiento'}</th>
-                    <th className="py-4 px-6">{language === 'en' ? 'Status & Sync' : 'Estado & Sincronización'}</th>
+                    <th className="py-4 px-6">{language === 'en' ? 'Status' : 'Estado'}</th>
                     <th className="py-4 px-6 text-right">{language === 'en' ? 'Actions' : 'Acciones'}</th>
                   </tr>
                 </thead>
@@ -1039,8 +1070,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 <thead>
                   <tr className="border-b border-white/[0.06] bg-white/[0.02] text-[11px] font-semibold text-white/50 uppercase tracking-wider">
                     <th className="py-4 px-6">{language === 'en' ? 'Date & Payee' : 'Fecha & Proveedor'}</th>
-                    <th className="py-4 px-6">{language === 'en' ? 'QBO Account' : 'Cuenta QBO'}</th>
-                    <th className="py-4 px-6">{language === 'en' ? 'Platform Category' : 'Categoría'}</th>
+                    <th className="py-4 px-6">{language === 'en' ? 'Account' : 'Cuenta'}</th>
+                    <th className="py-4 px-6">{language === 'en' ? 'Category' : 'Categoría'}</th>
                     <th className="py-4 px-6">{language === 'en' ? 'Default Recovery' : 'Recuperación'}</th>
                     <th className="py-4 px-6">{language === 'en' ? 'Payment Method' : 'Método Pago'}</th>
                     <th className="py-4 px-6 text-right">{language === 'en' ? 'Amount (USD)' : 'Monto (USD)'}</th>
@@ -1183,8 +1214,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-white/[0.06] bg-white/[0.02] text-[11px] font-semibold text-white/50 uppercase tracking-wider">
-                    <th className="py-4 px-6">{language === 'en' ? 'QBO Account Name' : 'Cuenta en QBO'}</th>
-                    <th className="py-4 px-6">{language === 'en' ? 'Platform Category' : 'Categoría Plataforma'}</th>
+                    <th className="py-4 px-6">{language === 'en' ? 'Account' : 'Cuenta'}</th>
+                    <th className="py-4 px-6">{language === 'en' ? 'Category' : 'Categoría'}</th>
                     <th className="py-4 px-6">{language === 'en' ? 'Default CAM Recovery' : 'Recuperación Default'}</th>
                     <th className="py-4 px-6">{language === 'en' ? 'Description / Purpose' : 'Descripción / Propósito'}</th>
                     <th className="py-4 px-6 text-right">{language === 'en' ? 'Toggle Default' : 'Cambiar Default'}</th>
@@ -1371,8 +1402,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-white/[0.06] bg-white/[0.02] text-[11px] font-semibold text-white/50 uppercase tracking-wider">
-                    <th className="py-4 px-6">{language === 'en' ? 'Suite & Tenant' : 'Suite & Inquilino'}</th>
-                    <th className="py-4 px-6">{language === 'en' ? 'Area & Share %' : 'Área & Pro-Rata %'}</th>
+                    <th className="py-4 px-6">{language === 'en' ? 'Tenant / Suite' : 'Inquilino / Suite'}</th>
+                    <th className="py-4 px-6">{language === 'en' ? 'Area / Sq. Ft.' : 'Área / Sq. Ft.'}</th>
                     <th className="py-4 px-6">{language === 'en' ? 'Eligible Pool' : 'Fondo Elegible'}</th>
                     <th className="py-4 px-6">{language === 'en' ? 'Allocated CAM' : 'CAM Asignado'}</th>
                     <th className="py-4 px-6">{language === 'en' ? 'Billed in Year' : 'Facturado en Año'}</th>

@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS properties (
   qbo_class_id VARCHAR(100),
   image_url TEXT,
   video_url TEXT,
+  media_gallery JSONB DEFAULT '[]'::jsonb,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -42,6 +43,7 @@ CREATE TABLE IF NOT EXISTS units (
   qbo_subcustomer_id VARCHAR(100),
   image_url TEXT,
   video_url TEXT,
+  media_gallery JSONB DEFAULT '[]'::jsonb,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -203,6 +205,51 @@ CREATE TABLE IF NOT EXISTS property_dvr_configs (
   password_encrypted TEXT NOT NULL,
   device_model VARCHAR(100),
   is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Lease Templates (Commercial & Residential)
+CREATE TABLE IF NOT EXISTS lease_templates (
+  id SERIAL PRIMARY KEY,
+  name VARCHAR(150) NOT NULL,
+  lease_type VARCHAR(50) NOT NULL DEFAULT 'Commercial', -- 'Commercial' | 'Residential'
+  content_template TEXT NOT NULL,
+  is_default BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Native E-Signature Lease Agreements & Auto-Population Link
+CREATE TABLE IF NOT EXISTS lease_agreements (
+  id SERIAL PRIMARY KEY,
+  signing_token VARCHAR(128) UNIQUE NOT NULL,
+  template_id INT REFERENCES lease_templates(id) ON DELETE SET NULL,
+  property_id INT REFERENCES properties(id) ON DELETE SET NULL,
+  unit_id INT REFERENCES units(id) ON DELETE SET NULL,
+  lease_type VARCHAR(50) NOT NULL DEFAULT 'Commercial',
+  tenant_name VARCHAR(150) NOT NULL,
+  company_name VARCHAR(150),
+  tenant_email VARCHAR(150) NOT NULL,
+  tenant_phone VARCHAR(50),
+  property_name VARCHAR(150),
+  property_address VARCHAR(255),
+  suite_number VARCHAR(50),
+  monthly_rent NUMERIC(10, 2) NOT NULL DEFAULT 0,
+  cam_monthly NUMERIC(10, 2) NOT NULL DEFAULT 0,
+  security_deposit NUMERIC(10, 2) NOT NULL DEFAULT 0,
+  lease_start DATE NOT NULL,
+  lease_end DATE NOT NULL,
+  rent_increase_pct NUMERIC(5, 2) NOT NULL DEFAULT 3.0,
+  next_rent_increase_date DATE,
+  rendered_content TEXT NOT NULL,
+  status VARCHAR(50) NOT NULL DEFAULT 'SENT', -- 'DRAFT' | 'SENT' | 'SIGNED' | 'VOIDED'
+  signature_data TEXT,
+  signer_name VARCHAR(150),
+  signer_ip VARCHAR(100),
+  signer_user_agent TEXT,
+  signed_at TIMESTAMP WITH TIME ZONE,
+  tenant_id INT REFERENCES tenants(id) ON DELETE SET NULL,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );

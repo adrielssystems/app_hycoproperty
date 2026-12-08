@@ -1,10 +1,15 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 
-export async function GET(request: Request) {
+async function ensureMediaGalleryColumn() {
+  await query(`ALTER TABLE properties ADD COLUMN IF NOT EXISTS media_gallery JSONB DEFAULT '[]'::jsonb`);
+}
+
+export async function GET() {
   try {
+    await ensureMediaGalleryColumn();
     const properties = await query(`
-      SELECT id, name, legal_name, type, address, total_units, available_units, occupancy_rate, image_url, video_url, created_at
+      SELECT id, name, legal_name, type, address, total_units, available_units, occupancy_rate, image_url, video_url, media_gallery, created_at
       FROM properties
       ORDER BY id ASC
     `);
@@ -16,8 +21,19 @@ export async function GET(request: Request) {
 
 export async function POST(req: Request) {
   try {
+    await ensureMediaGalleryColumn();
     const body = await req.json();
-    const { name, legal_name = null, type, address, total_units = 0, available_units = 0, image_url = null, video_url = null } = body;
+    const {
+      name,
+      legal_name = null,
+      type,
+      address,
+      total_units = 0,
+      available_units = 0,
+      image_url = null,
+      video_url = null,
+      media_gallery = [],
+    } = body;
 
     if (!name || !type || !address) {
       return NextResponse.json(
@@ -29,12 +45,13 @@ export async function POST(req: Request) {
     const total = parseInt(total_units, 10) || 0;
     const avail = parseInt(available_units, 10) || 0;
     const occRate = total > 0 ? parseFloat((((total - avail) / total) * 100).toFixed(1)) : 0.0;
+    const galleryJson = JSON.stringify(Array.isArray(media_gallery) ? media_gallery : []);
 
     const result = await query(
-      `INSERT INTO properties (name, legal_name, type, address, total_units, available_units, occupancy_rate, image_url, video_url)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      `INSERT INTO properties (name, legal_name, type, address, total_units, available_units, occupancy_rate, image_url, video_url, media_gallery)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb)
        RETURNING *`,
-      [name, legal_name, type, address, total, avail, occRate, image_url, video_url]
+      [name, legal_name, type, address, total, avail, occRate, image_url, video_url, galleryJson]
     );
 
     return NextResponse.json({ success: true, property: result[0] });
@@ -46,8 +63,20 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
+    await ensureMediaGalleryColumn();
     const body = await req.json();
-    const { id, name, legal_name, type, address, total_units, available_units, image_url, video_url } = body;
+    const {
+      id,
+      name,
+      legal_name,
+      type,
+      address,
+      total_units,
+      available_units,
+      image_url = null,
+      video_url = null,
+      media_gallery = [],
+    } = body;
 
     if (!id) {
       return NextResponse.json({ success: false, message: 'Property ID is required' }, { status: 400 });
@@ -56,6 +85,7 @@ export async function PUT(req: Request) {
     const total = parseInt(total_units, 10) || 0;
     const avail = parseInt(available_units, 10) || 0;
     const occRate = total > 0 ? parseFloat((((total - avail) / total) * 100).toFixed(1)) : 0.0;
+    const galleryJson = JSON.stringify(Array.isArray(media_gallery) ? media_gallery : []);
 
     const result = await query(
       `UPDATE properties
@@ -66,11 +96,12 @@ export async function PUT(req: Request) {
            total_units = $5,
            available_units = $6,
            occupancy_rate = $7,
-           image_url = COALESCE($8, image_url),
-           video_url = COALESCE($9, video_url)
-       WHERE id = $10
+           image_url = $8,
+           video_url = $9,
+           media_gallery = $10::jsonb
+       WHERE id = $11
        RETURNING *`,
-      [name, legal_name, type, address, total, avail, occRate, image_url, video_url, id]
+      [name, legal_name, type, address, total, avail, occRate, image_url, video_url, galleryJson, id]
     );
 
     if (result.length === 0) {

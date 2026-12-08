@@ -50,6 +50,8 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
   const { t, language } = useLanguage();
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
 
+  const displayType = type === 'Industrial' ? 'Commercial' : type;
+
   // Color palette badge based on property type
   const typeStyles = {
     Commercial: {
@@ -57,17 +59,12 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
       gradient: 'from-cyan-500/20 via-sky-500/5 to-transparent',
       avatarBg: 'bg-gradient-to-tr from-cyan-600 to-sky-400',
     },
-    Industrial: {
-      badge: 'bg-amber-500/10 text-[#F3D270] border-amber-500/20',
-      gradient: 'from-[#D4AF37]/25 via-amber-500/5 to-transparent',
-      avatarBg: 'bg-gradient-to-tr from-[#D4AF37] to-amber-600',
-    },
     Residential: {
       badge: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20',
       gradient: 'from-emerald-500/20 via-teal-500/5 to-transparent',
       avatarBg: 'bg-gradient-to-tr from-emerald-600 to-teal-400',
     },
-  }[type] || {
+  }[displayType] || {
     badge: 'bg-purple-500/10 text-purple-300 border-purple-500/20',
     gradient: 'from-purple-500/20 via-violet-500/5 to-transparent',
     avatarBg: 'bg-gradient-to-tr from-purple-600 to-indigo-500',
@@ -84,7 +81,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
         <span
           className={`px-3 py-0.5 rounded-full text-[11px] font-bold border ${typeStyles.badge} uppercase tracking-wider`}
         >
-          {type}
+          {displayType}
         </span>
 
         <div className="flex items-center gap-1.5 opacity-90 group-hover:opacity-100 transition-opacity">

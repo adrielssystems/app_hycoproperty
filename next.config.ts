@@ -1,7 +1,27 @@
 import type { NextConfig } from "next";
+import path from "path";
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  serverExternalPackages: ['pg', 'pg-connection-string', 'pgpass', 'sharp', 'ffmpeg-static'],
+  experimental: {
+    proxyClientMaxBodySize: '520mb',
+    serverActions: {
+      bodySizeLimit: '520mb',
+    },
+  },
+  webpack: (config, { nextRuntime }) => {
+    if (nextRuntime === 'edge') {
+      config.resolve.alias = {
+        ...config.resolve.alias,
+        [path.resolve(process.cwd(), 'src/lib/quickbooksUtils')]: false,
+        [path.resolve(process.cwd(), 'src/lib/db')]: false,
+        pg: false,
+        'pg-native': false,
+      };
+    }
+    return config;
+  },
   /* config options here */
   allowedDevOrigins: [
     'localhost:3000',
