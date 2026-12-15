@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   FileText,
   FileSpreadsheet,
@@ -66,25 +66,58 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [selectedTenantId, setSelectedTenantId] = useState<number>(1);
   const [internalSearchQuery, setInternalSearchQuery] = useState('');
   const [showCharts, setShowCharts] = useState(true);
+  const [liveProperties, setLiveProperties] = useState<{ id: number; name: string }[]>([]);
+  const [liveTenants, setLiveTenants] = useState<any[]>([]);
+  const [liveInvoices, setLiveInvoices] = useState<any[]>([]);
+
+  useEffect(() => {
+    fetch('/api/dashboard')
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.success) {
+          setLiveProperties(Array.isArray(data.properties) ? data.properties : []);
+          setLiveTenants(Array.isArray(data.tenants) ? data.tenants : []);
+          setLiveInvoices(Array.isArray(data.invoices) ? data.invoices : []);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const searchQuery = externalSearchQuery || internalSearchQuery;
 
-  // 1. Rent Roll Master Data (populated from real DB records)
-  const rentRollData: {
-    id: number;
-    property_id: number;
-    property_name: string;
-    unit_number: string;
-    tenant_name: string;
-    sqft: number;
-    base_rent: number;
-    cam_monthly: number;
-    total_monthly: number;
-    security_deposit: number;
-    lease_start: string;
-    lease_end: string;
-    status: string;
-  }[] = [];
+  // 1. Rent Roll Master Data (live from PostgreSQL tenants + overdue/pending invoices)
+  const rentRollData = useMemo(() => {
+    return liveTenants.map((t: any) => {
+      const base = Number(t.monthly_rent) || 0;
+      const cam = Number(t.cam_fee) || 0;
+      const recurring = base + cam;
+      const deposit = Number(t.security_deposit) || 0;
+      const tenantInvoices = liveInvoices.filter(
+        (inv: any) =>
+          String(inv.tenant_name || '').toLowerCase() === String(t.name || '').toLowerCase() &&
+          (inv.status === 'OVERDUE' || inv.status === 'PENDING')
+      );
+      const balanceDue = tenantInvoices.reduce((acc: number, inv: any) => acc + (Number(inv.amount) || 0), 0);
+      const hasOverdue = tenantInvoices.some((inv: any) => inv.status === 'OVERDUE');
+
+      return {
+        id: t.id,
+        property_id: t.property_id || 0,
+        property_name: t.property_name || '—',
+        unit_number: t.suite_number || '—',
+        tenant_name: t.company ? `${t.company} | ${t.name}` : t.name,
+        sqft: 0,
+        base_rent: base,
+        cam_monthly: cam,
+        total_monthly: recurring,
+        balance_due: balanceDue,
+        security_deposit: deposit,
+        lease_start: t.lease_start ? String(t.lease_start).slice(0, 10) : '—',
+        lease_end: t.lease_end ? String(t.lease_end).slice(0, 10) : '—',
+        status: hasOverdue || balanceDue > 0 ? 'PAST_DUE' : 'CURRENT',
+      };
+    });
+  }, [liveTenants, liveInvoices]);
 
   // 2. Tenant Ledger Data
   const tenantLedgerEntries: {
@@ -178,6 +211,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     let base = 0;
     let cam = 0;
     let total = 0;
+    let balance = 0;
     let deposit = 0;
 
     for (const r of filteredRentRoll) {
@@ -185,10 +219,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       base += r.base_rent;
       cam += r.cam_monthly;
       total += r.total_monthly;
+      balance += r.balance_due || 0;
       deposit += r.security_deposit;
     }
 
-    return { sqft, base, cam, total, deposit };
+    return { sqft, base, cam, total, balance, deposit };
   }, [filteredRentRoll]);
 
   // Total P&L metrics
@@ -260,26 +295,35 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       case 'RENT_ROLL':
         return {
-          title: `Master Rent Roll — FY ${selectedYear}`,
-          subtitle: `Scope: ${scopeLabel} • Active Suites & Lease Terms`,
+          title: `RENT ROLL — FY ${selectedYear}`,
+          subtitle: `As of ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })} • Scope: ${scopeLabel}`,
           fileNameBase: `HYCO_Rent_Roll_${dateTag}`,
-          columns: ['Property', 'Suite', 'Tenant', 'Area (SqFt)', 'Base Rent', 'CAM', 'Total Monthly', 'Lease End', 'Status'],
+          columns: [
+            'Property',
+            'Unit',
+            'Tenant',
+            'Status',
+            'Recurring Rent',
+            'Balance Due',
+            'Deposits Held',
+            'Lease Start',
+            'Lease End',
+          ],
           rows: filteredRentRoll.map((r) => [
             r.property_name,
             r.unit_number,
             r.tenant_name,
-            r.sqft.toLocaleString(),
-            fmt(r.base_rent),
-            fmt(r.cam_monthly),
-            fmt(r.total_monthly),
-            r.lease_end,
             r.status,
+            fmt(r.total_monthly),
+            fmt(r.balance_due || 0),
+            fmt(r.security_deposit),
+            r.lease_start,
+            r.lease_end,
           ]),
           summary: [
-            { label: 'Total SqFt', value: rentRollTotals.sqft.toLocaleString() },
-            { label: 'Monthly Base Rent', value: fmt(rentRollTotals.base) },
-            { label: 'Monthly CAM', value: fmt(rentRollTotals.cam) },
-            { label: 'Total Monthly Roll', value: fmt(rentRollTotals.total) },
+            { label: 'Recurring Rent', value: fmt(rentRollTotals.total) },
+            { label: 'Balance Due', value: fmt(rentRollTotals.balance) },
+            { label: 'Deposits Held', value: fmt(rentRollTotals.deposit) },
           ],
         };
 
@@ -490,6 +534,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             className="text-xs bg-black/40 border border-white/[0.1] rounded-xl px-3 py-2 text-white focus:outline-none focus:border-[#D4AF37]"
           >
             <option value="ALL">{language === 'en' ? 'All Portfolio Properties' : 'Todo el Portafolio'}</option>
+            {liveProperties.map((p) => (
+              <option key={p.id} value={String(p.id)}>
+                {p.name}
+              </option>
+            ))}
           </select>
 
           <select
@@ -973,137 +1022,81 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           </div>
 
-          {/* SVG Pillar Revenue Distribution Chart */}
+          {/* Rent Roll KPI Summary */}
           {showCharts && (
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-              <div className="md:col-span-8 glass-card p-5 rounded-2xl border border-white/[0.08] space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Building2 className="text-[#F3D270]" size={16} />
-                    <h4 className="text-xs font-bold text-white uppercase tracking-wider">
-                      {language === 'en' ? 'Monthly Collections by Building Complex' : 'Recaudación Mensual por Edificio'}
-                    </h4>
-                  </div>
-                  <span className="text-[10px] text-[#F3D270] font-mono">Indianapolis Portfolio</span>
-                </div>
-
-                <div className="h-40 w-full flex items-end justify-around gap-6 px-4 pb-3 border-b border-white/[0.06] relative">
-                  <div className="absolute inset-x-0 top-6 border-b border-white/[0.04] pointer-events-none" />
-                  <div className="absolute inset-x-0 top-18 border-b border-white/[0.04] pointer-events-none" />
-
-                  {/* Complex 1 */}
-                  <div className="flex-1 flex flex-col items-center gap-2 group">
-                    <span className="text-[10px] font-mono text-white/80 group-hover:text-white">$11.1k</span>
-                    <div className="w-full max-w-[64px] h-24 rounded-t-lg bg-gradient-to-t from-[#B89222] to-[#F3D270] shadow-md transition-all group-hover:brightness-110" />
-                    <span className="text-[9px] font-semibold text-white/60 text-center truncate max-w-[80px]">Zionsville Rd</span>
-                  </div>
-
-                  {/* Complex 2 */}
-                  <div className="flex-1 flex flex-col items-center gap-2 group">
-                    <span className="text-[10px] font-mono text-white/80 group-hover:text-white">$16.5k</span>
-                    <div className="w-full max-w-[64px] h-32 rounded-t-lg bg-gradient-to-t from-[#D4AF37] to-[#FFF5D0] shadow-md transition-all group-hover:brightness-110" />
-                    <span className="text-[9px] font-semibold text-white/60 text-center truncate max-w-[80px]">Park 100</span>
-                  </div>
-
-                  {/* Complex 3 */}
-                  <div className="flex-1 flex flex-col items-center gap-2 group">
-                    <span className="text-[10px] font-mono text-white/80 group-hover:text-white">$4.9k</span>
-                    <div className="w-full max-w-[64px] h-14 rounded-t-lg bg-white/30 transition-all group-hover:brightness-110" />
-                    <span className="text-[9px] font-semibold text-white/60 text-center truncate max-w-[80px]">Morris St</span>
-                  </div>
-
-                  {/* Complex 4 */}
-                  <div className="flex-1 flex flex-col items-center gap-2 group">
-                    <span className="text-[10px] font-mono text-white/80 group-hover:text-white">$2.9k</span>
-                    <div className="w-full max-w-[64px] h-10 rounded-t-lg bg-white/20 transition-all group-hover:brightness-110" />
-                    <span className="text-[9px] font-semibold text-white/60 text-center truncate max-w-[80px]">Meridian N</span>
-                  </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="glass-card p-5 rounded-2xl border border-white/[0.08]">
+                <span className="text-[11px] font-semibold text-white/50 uppercase tracking-wider">Recurring Rent</span>
+                <div className="text-xl font-extrabold text-white font-mono mt-1">
+                  ${rentRollTotals.total.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </div>
               </div>
-
-              {/* Revenue Ratio Donut Breakdown Card */}
-              <div className="md:col-span-4 glass-card p-5 rounded-2xl border border-white/[0.08] flex flex-col justify-between space-y-4">
-                <div>
-                  <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-3">
-                    {language === 'en' ? 'Base Rent vs CAM Share' : 'Proporción Renta Base vs CAM'}
-                  </h4>
-                  <div className="space-y-3">
-                    <div>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="text-white/80">Base Monthly Rent (89.4%)</span>
-                        <span className="font-mono text-white font-bold">${rentRollTotals.base.toLocaleString()}</span>
-                      </div>
-                      <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
-                        <div className="h-full bg-gradient-to-r from-[#D4AF37] to-[#F3D270] rounded-full w-[89%]" />
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="text-white/60">CAM Common Area (10.6%)</span>
-                        <span className="font-mono text-[#F3D270] font-bold">${rentRollTotals.cam.toLocaleString()}</span>
-                      </div>
-                      <div className="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
-                        <div className="h-full bg-white/30 rounded-full w-[11%]" />
-                      </div>
-                    </div>
-                  </div>
+              <div className="glass-card p-5 rounded-2xl border border-white/[0.08]">
+                <span className="text-[11px] font-semibold text-white/50 uppercase tracking-wider">Balance Due</span>
+                <div className={`text-xl font-extrabold font-mono mt-1 ${rentRollTotals.balance > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                  ${rentRollTotals.balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </div>
-
-                <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.06] text-[11px] text-white/50 flex items-center justify-between">
-                  <span>Gross Potential Revenue:</span>
-                  <span className="font-mono text-white font-bold">${(rentRollTotals.total * 12).toLocaleString()} / yr</span>
+              </div>
+              <div className="glass-card p-5 rounded-2xl border border-white/[0.08]">
+                <span className="text-[11px] font-semibold text-white/50 uppercase tracking-wider">Deposits Held</span>
+                <div className="text-xl font-extrabold text-[#F3D270] font-mono mt-1">
+                  ${rentRollTotals.deposit.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </div>
               </div>
             </div>
           )}
 
-          {/* Table */}
+          {/* Table (Official HYCO Rent Roll Columns) */}
           <div className="glass-card rounded-2xl border border-white/[0.08] overflow-hidden">
             <div className="overflow-x-auto scrollbar-none">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-white/[0.06] bg-white/[0.02] text-[11px] font-semibold text-white/50 uppercase tracking-wider">
-                    <th className="py-4 px-6">Suite & Property</th>
-                    <th className="py-4 px-6">Tenant Name</th>
-                    <th className="py-4 px-6">Area (SqFt)</th>
-                    <th className="py-4 px-6">Base Rent</th>
-                    <th className="py-4 px-6">Monthly CAM</th>
-                    <th className="py-4 px-6">Total Billed</th>
-                    <th className="py-4 px-6">Security Deposit</th>
-                    <th className="py-4 px-6">Lease Term</th>
-                    <th className="py-4 px-6 text-right">Status</th>
+                    <th className="py-4 px-5">Property</th>
+                    <th className="py-4 px-5">Unit</th>
+                    <th className="py-4 px-5">Tenant</th>
+                    <th className="py-4 px-5">Status</th>
+                    <th className="py-4 px-5">Recurring Rent</th>
+                    <th className="py-4 px-5">Balance Due</th>
+                    <th className="py-4 px-5">Deposits Held</th>
+                    <th className="py-4 px-5">Lease Start</th>
+                    <th className="py-4 px-5">Lease End</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.05]">
-                  {filteredRentRoll.map((row) => (
-                    <tr key={row.id} className="hover:bg-white/[0.02] transition-colors">
-                      <td className="py-3.5 px-6">
-                        <div className="font-bold text-white">{row.unit_number}</div>
-                        <div className="text-[10px] text-white/40">{row.property_name}</div>
-                      </td>
-                      <td className="py-3.5 px-6 font-medium text-white/90">{row.tenant_name}</td>
-                      <td className="py-3.5 px-6 font-mono text-white/80">{row.sqft.toLocaleString()}</td>
-                      <td className="py-3.5 px-6 font-mono text-white">${row.base_rent.toFixed(2)}</td>
-                      <td className="py-3.5 px-6 font-mono text-[#D4AF37]">${row.cam_monthly.toFixed(2)}</td>
-                      <td className="py-3.5 px-6 font-bold font-mono text-white">${row.total_monthly.toFixed(2)}</td>
-                      <td className="py-3.5 px-6 font-mono text-white/60">${row.security_deposit.toFixed(2)}</td>
-                      <td className="py-3.5 px-6 text-white/60 text-[11px]">
-                        {row.lease_start} &rarr; {row.lease_end}
-                      </td>
-                      <td className="py-3.5 px-6 text-right">
-                        {row.status === 'OCCUPIED' ? (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/[0.08] text-white border border-white/[0.15]">
-                            Occupied
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/[0.04] text-white/40">
-                            Available
-                          </span>
-                        )}
+                  {filteredRentRoll.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="py-10 text-center text-white/40 text-xs">
+                        {language === 'en' ? 'No active rent roll records yet.' : 'Sin registros de Rent Roll aún.'}
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    filteredRentRoll.map((row) => (
+                      <tr key={row.id} className="hover:bg-white/[0.02] transition-colors">
+                        <td className="py-3.5 px-5 font-semibold text-white">{row.property_name}</td>
+                        <td className="py-3.5 px-5 text-white/85">{row.unit_number}</td>
+                        <td className="py-3.5 px-5 font-medium text-white/90">{row.tenant_name}</td>
+                        <td className="py-3.5 px-5">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              row.status === 'PAST_DUE'
+                                ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+                                : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                            }`}
+                          >
+                            {row.status}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-5 font-mono text-white">${row.total_monthly.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                        <td className={`py-3.5 px-5 font-mono font-bold ${(row.balance_due || 0) > 0 ? 'text-rose-400' : 'text-white/70'}`}>
+                          ${(row.balance_due || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        </td>
+                        <td className="py-3.5 px-5 font-mono text-white/75">${row.security_deposit.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                        <td className="py-3.5 px-5 font-mono text-white/60 text-[11px]">{row.lease_start}</td>
+                        <td className="py-3.5 px-5 font-mono text-white/60 text-[11px]">{row.lease_end}</td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>

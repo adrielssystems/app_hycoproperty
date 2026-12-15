@@ -84,111 +84,11 @@ let overviewBootstrapDone = false;
 
 async function ensureOverviewSeedData() {
   if (overviewBootstrapDone) return;
-  const pool = getDbPool();
 
   try {
+    // Only ensure database schema and static system/QBO mappings exist.
+    // Never seed fake demo properties, tenants, compliance items, or pipeline rows.
     await initAndSeedDatabase();
-
-    // Populate realistic default legal_name and property insurance dates if NULL
-    await pool.query(`
-      UPDATE properties
-      SET legal_name = COALESCE(NULLIF(legal_name, ''), CASE
-            WHEN id IN (1, 4) THEN 'HYCO Commercial Holdings LLC'
-            ELSE 'HYCO Industrial Partners LLC'
-          END),
-          property_insurer = COALESCE(property_insurer, 'Travelers Commercial Property'),
-          property_policy_number = COALESCE(property_policy_number, 'POL-IN-2026-' || id::text),
-          property_insurance_expiration = COALESCE(property_insurance_expiration, CURRENT_DATE + ((id * 22) || ' days')::interval)
-      WHERE legal_name IS NULL OR property_insurance_expiration IS NULL;
-    `);
-
-    // Seed tenants if table is empty
-    const tenantCountRes = await pool.query(`SELECT COUNT(*) FROM tenants`);
-    if (parseInt(tenantCountRes.rows[0].count, 10) === 0) {
-      await pool.query(`
-        INSERT INTO tenants
-          (name, company, email, phone, property_id, property_name, suite_number, monthly_rent, cam_monthly,
-           security_deposit, lease_start, lease_end, next_rent_increase_date, rent_increase_pct,
-           coi_expiration_date, coi_insurer, move_in_date, move_out_date, lease_status, qbo_customer_id, status)
-        VALUES
-          ('Circle City Tech Labs', 'Circle City Tech Labs LLC', 'billing@circlecitytech.io', '+1 (317) 555-0142',
-           1, '7898 Zionsville Rd Commercial Center', 'Suite 200', 3280.00, 320.00, 7200.00,
-           '2025-01-01', CURRENT_DATE + INTERVAL '48 days', CURRENT_DATE + INTERVAL '28 days', 3.5,
-           CURRENT_DATE + INTERVAL '18 days', 'Chubb Business Insurance', '2025-01-01', NULL, 'ACTIVE', 'QBO-CUST-801', 'ACTIVE'),
-          ('Midwest Logistics Partners', 'Midwest Logistics Partners Inc', 'ops@midwestlogistics.com', '+1 (317) 555-0189',
-           2, 'Park 100 Industrial Center', 'Warehouse Bay 4-A', 7650.00, 850.00, 17000.00,
-           '2024-06-01', CURRENT_DATE + INTERVAL '82 days', CURRENT_DATE + INTERVAL '60 days', 3.0,
-           CURRENT_DATE + INTERVAL '42 days', 'Liberty Mutual Commercial', '2024-06-01', NULL, 'ACTIVE', 'QBO-CUST-802', 'ACTIVE'),
-          ('Hoosier Supply Chain Corp', 'Hoosier Supply Chain Corp', 'admin@hoosiersupply.com', '+1 (317) 555-0231',
-           3, 'Morris Street Flex & Service Hub', 'Flex Bay 12-B', 3960.00, 440.00, 8800.00,
-           '2025-03-01', CURRENT_DATE + INTERVAL '24 days', CURRENT_DATE + INTERVAL '95 days', 3.0,
-           CURRENT_DATE + INTERVAL '75 days', 'The Hartford', '2025-03-01', CURRENT_DATE + INTERVAL '24 days', 'ACTIVE', 'QBO-CUST-803', 'ACTIVE'),
-          ('Meridian Wellness Center', 'Dr. Katherine Evans LLC', 'office@meridianwellness.com', '+1 (317) 555-0310',
-           4, 'Meridian North Executive Suites', 'Suite 310', 2565.00, 285.00, 5700.00,
-           '2024-09-01', CURRENT_DATE + INTERVAL '240 days', CURRENT_DATE + INTERVAL '45 days', 4.0,
-           CURRENT_DATE + INTERVAL '12 days', 'State Farm Commercial', '2024-09-01', NULL, 'PENDING_SIGNATURE', 'QBO-CUST-804', 'ACTIVE');
-      `);
-    } else {
-      // Backfill new columns on existing tenant rows if NULL
-      await pool.query(`
-        UPDATE tenants
-        SET property_id = COALESCE(property_id, CASE
-              WHEN LOWER(property_name) LIKE '%zionsville%' THEN 1
-              WHEN LOWER(property_name) LIKE '%park 100%' THEN 2
-              WHEN LOWER(property_name) LIKE '%morris%' THEN 3
-              WHEN LOWER(property_name) LIKE '%meridian%' THEN 4
-              ELSE 1
-            END),
-            cam_monthly = COALESCE(NULLIF(cam_monthly, 0), ROUND(monthly_rent * 0.10, 2)),
-            security_deposit = COALESCE(NULLIF(security_deposit, 0), monthly_rent * 2),
-            next_rent_increase_date = COALESCE(next_rent_increase_date, CURRENT_DATE + ((id * 21) || ' days')::interval),
-            coi_expiration_date = COALESCE(coi_expiration_date, CURRENT_DATE + ((id * 16) || ' days')::interval),
-            coi_insurer = COALESCE(coi_insurer, 'Liberty Mutual Commercial'),
-            lease_status = COALESCE(NULLIF(lease_status, ''), 'ACTIVE')
-        WHERE property_id IS NULL OR security_deposit = 0 OR coi_expiration_date IS NULL;
-      `);
-    }
-
-    // Backfill due_date on existing maintenance tickets if NULL
-    await pool.query(`
-      UPDATE maintenance_tickets
-      SET due_date = COALESCE(due_date, CASE
-            WHEN priority IN ('URGENT', 'HIGH') THEN CURRENT_DATE - INTERVAL '2 days'
-            ELSE CURRENT_DATE + INTERVAL '5 days'
-          END),
-          estimated_cost = COALESCE(NULLIF(estimated_cost, 0), CASE
-            WHEN priority IN ('URGENT', 'HIGH') THEN 1450.00
-            ELSE 420.00
-          END)
-      WHERE due_date IS NULL;
-    `);
-
-    // Seed sample compliance items (City Violations & Compliance Deadlines) if empty
-    const compCountRes = await pool.query(`SELECT COUNT(*) FROM compliance_items`);
-    if (parseInt(compCountRes.rows[0].count, 10) === 0) {
-      await pool.query(`
-        INSERT INTO compliance_items
-          (property_id, item_type, title, authority, due_date, fine_amount, status, notes)
-        VALUES
-          (3, 'CITY_VIOLATION', 'Backflow Preventer Annual Certification', 'City of Indianapolis — DPW', CURRENT_DATE + INTERVAL '14 days', 500.00, 'OPEN', 'Required annual commercial grease trap & backflow inspection.'),
-          (2, 'COMPLIANCE_DEADLINE', 'Fire Sprinkler & Riser Inspection', 'Marion County Fire Marshal', CURRENT_DATE + INTERVAL '32 days', 0.00, 'IN_PROGRESS', 'Scheduled with certified Indy Fire Protection vendor.');
-      `);
-    }
-
-    // Seed sample leasing pipeline items if empty
-    const pipeCountRes = await pool.query(`SELECT COUNT(*) FROM leasing_pipeline`);
-    if (parseInt(pipeCountRes.rows[0].count, 10) === 0) {
-      await pool.query(`
-        INSERT INTO leasing_pipeline
-          (property_id, unit_id, prospect_name, company_name, email, phone, stage, proposed_rent, target_move_in, notes)
-        VALUES
-          (1, 2, 'Rachel Kim', 'Indy Creative Dental Studio', 'rachel@indydental.com', '(317) 555-0411', 'PROPOSAL_SENT', 2100.00, CURRENT_DATE + INTERVAL '35 days', 'LOI sent for 36-month commercial flex lease.'),
-          (3, 5, 'Tomasz Novak', 'Great Lakes Fleet Maintenance', 'tnovak@glfleet.com', '(317) 555-0488', 'PENDING_SIGNATURE', 4400.00, CURRENT_DATE + INTERVAL '20 days', 'Lease agreement out for counter-signature.'),
-          (1, 2, 'Marcus Reed', 'Crossroads Accounting Group', 'mreed@crossroads-cpa.com', '(317) 555-0429', 'PROSPECT', 2100.00, CURRENT_DATE + INTERVAL '45 days', 'Tour scheduled for Suite 104.'),
-          (2, NULL, 'Elena Vasquez', 'Midwest Cold Storage LLC', 'evasquez@mwcold.com', '(317) 555-0510', 'UPCOMING_OCCUPANCY', 6200.00, CURRENT_DATE + INTERVAL '16 days', 'Signed lease; keys handover scheduled.');
-      `);
-    }
-
     overviewBootstrapDone = true;
   } catch (err) {
     console.warn('Overview bootstrap warning:', err);

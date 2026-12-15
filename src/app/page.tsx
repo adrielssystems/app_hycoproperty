@@ -12,6 +12,7 @@ import {
   NewSuiteModal,
   ShareSuiteModal,
   PropertyModal,
+  TenantModal,
   OverviewView,
   PropertiesView,
   TenantsView,
@@ -30,6 +31,7 @@ export default function DashboardPage() {
   // Navigation tab state ('overview' | 'properties' | 'tenants' | 'billing' | 'maintenance' | 'sync')
   const [currentTab, setCurrentTab] = useState('overview');
   const [currentFilter, setCurrentFilter] = useState('ALL');
+  const [companyFilter, setCompanyFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Modals state
@@ -37,6 +39,8 @@ export default function DashboardPage() {
   const [isNewSuiteModalOpen, setIsNewSuiteModalOpen] = useState(false);
   const [isPropertyModalOpen, setIsPropertyModalOpen] = useState(false);
   const [propertyToEdit, setPropertyToEdit] = useState<any | null>(null);
+  const [isTenantModalOpen, setIsTenantModalOpen] = useState(false);
+  const [tenantToEdit, setTenantToEdit] = useState<any | null>(null);
   const [shareProperty, setShareProperty] = useState<{ id: number; name: string; address: string } | null>(null);
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -158,6 +162,7 @@ export default function DashboardPage() {
   const handleTabChange = (tab: string) => {
     setCurrentTab(tab);
     setCurrentFilter('ALL');
+    setCompanyFilter('ALL');
     setSearchQuery('');
   };
 
@@ -182,6 +187,8 @@ export default function DashboardPage() {
           currentTab={currentTab}
           currentFilter={currentFilter}
           onFilterChange={setCurrentFilter}
+          companyFilter={companyFilter}
+          onCompanyFilterChange={setCompanyFilter}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           onRefresh={loadDashboardData}
@@ -190,6 +197,10 @@ export default function DashboardPage() {
           onNewProperty={() => {
             setPropertyToEdit(null);
             setIsPropertyModalOpen(true);
+          }}
+          onNewTenant={() => {
+            setTenantToEdit(null);
+            setIsTenantModalOpen(true);
           }}
           onNavigateOverview={() => setCurrentTab('overview')}
         />
@@ -224,6 +235,7 @@ export default function DashboardPage() {
               properties={properties}
               units={units}
               currentFilter={currentFilter}
+              companyFilter={companyFilter}
               searchQuery={searchQuery}
               onOpenNewSuite={() => setIsNewSuiteModalOpen(true)}
               onOpenNewProperty={() => {
@@ -247,6 +259,14 @@ export default function DashboardPage() {
               currentFilter={currentFilter}
               searchQuery={searchQuery}
               onOpenNewSuite={() => setIsNewSuiteModalOpen(true)}
+              onOpenNewTenant={() => {
+                setTenantToEdit(null);
+                setIsTenantModalOpen(true);
+              }}
+              onEditTenant={(t) => {
+                setTenantToEdit(t);
+                setIsTenantModalOpen(true);
+              }}
               onRefreshData={loadDashboardData}
             />
           )}
@@ -320,6 +340,15 @@ export default function DashboardPage() {
         onClose={() => setIsPropertyModalOpen(false)}
         onSuccess={loadDashboardData}
         propertyToEdit={propertyToEdit}
+      />
+
+      <TenantModal
+        isOpen={isTenantModalOpen}
+        onClose={() => setIsTenantModalOpen(false)}
+        onSuccess={loadDashboardData}
+        properties={properties}
+        units={units}
+        tenantToEdit={tenantToEdit}
       />
 
       <ShareSuiteModal

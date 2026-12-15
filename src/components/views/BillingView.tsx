@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
+import { HYCO_COMPANIES } from '@/lib/hycoCompanies';
 import { NewExpenseModal } from '@/components/billing/NewExpenseModal';
 import { LeaseOverridesModal } from '@/components/billing/LeaseOverridesModal';
 import { InvoiceModal, InvoiceFormRecord } from '@/components/billing/InvoiceModal';
@@ -220,6 +221,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
   const companyFilterOptions = useMemo(() => {
     const items = new Map<string, string>();
+    HYCO_COMPANIES.forEach((comp) => {
+      items.set(comp, comp);
+    });
     tenants.forEach((t: any) => {
       const comp = String(t.company || t.name || '').trim();
       const prop = String(t.property_name || '').trim();

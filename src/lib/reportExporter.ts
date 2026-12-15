@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
+import { HYCO_CORPORATE_INFO } from './hycoCompanies';
 
 export interface ReportExportPayload {
   title: string;
@@ -116,7 +117,7 @@ export function exportReportToPDF(payload: ReportExportPayload): void {
   doc.setTextColor(243, 210, 112);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
-  doc.text('HYCO PROPERTY MANAGEMENT', 36, 26);
+  doc.text(HYCO_CORPORATE_INFO.companyName.toUpperCase(), 36, 26);
 
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(16);
@@ -127,6 +128,12 @@ export function exportReportToPDF(payload: ReportExportPayload): void {
   doc.setFontSize(9);
   doc.text(payload.subtitle, 36, 62);
 
+  doc.text(
+    `${HYCO_CORPORATE_INFO.address} • ${HYCO_CORPORATE_INFO.email}`,
+    pageWidth - 36,
+    26,
+    { align: 'right' }
+  );
   doc.text(
     `Generated: ${new Date().toLocaleDateString('en-US', {
       year: 'numeric',

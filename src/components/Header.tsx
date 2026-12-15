@@ -19,17 +19,21 @@ import {
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
+import { HYCO_COMPANIES } from '@/lib/hycoCompanies';
 
 interface HeaderProps {
   currentTab: string;
   currentFilter: string;
   onFilterChange: (filter: string) => void;
+  companyFilter?: string;
+  onCompanyFilterChange?: (company: string) => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
   onRefresh: () => void;
   isRefreshing?: boolean;
   onNewSuite?: () => void;
   onNewProperty?: () => void;
+  onNewTenant?: () => void;
   onTriggerSync?: () => void;
   isSyncing?: boolean;
   onRunDiagnostics?: () => void;
@@ -42,11 +46,14 @@ export const Header: React.FC<HeaderProps> = ({
   currentTab,
   currentFilter,
   onFilterChange,
+  companyFilter = 'ALL',
+  onCompanyFilterChange,
   searchQuery,
   onSearchChange,
   onRefresh,
   isRefreshing = false,
   onNewProperty,
+  onNewTenant,
   onTriggerSync,
   isSyncing = false,
   onNavigateOverview,
@@ -230,6 +237,24 @@ export const Header: React.FC<HeaderProps> = ({
               })}
             </div>
 
+            {onCompanyFilterChange && (
+              <select
+                value={companyFilter}
+                onChange={(e) => onCompanyFilterChange(e.target.value)}
+                className="px-3 py-1.5 rounded-xl glass-input text-xs text-white focus:outline-none focus:border-[#D4AF37]/50 max-w-[230px]"
+                title={language === 'en' ? 'Filter by Company / LLC' : 'Filtrar por Compañía / LLC'}
+              >
+                <option value="ALL" className="bg-[#0B1526] text-white">
+                  {language === 'en' ? 'All Companies (9 LLCs)' : 'Todas las Compañías (9)'}
+                </option>
+                {HYCO_COMPANIES.map((comp) => (
+                  <option key={comp} value={comp} className="bg-[#0B1526] text-white">
+                    {comp}
+                  </option>
+                ))}
+              </select>
+            )}
+
             <div className="relative w-full sm:w-64">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
               <input
@@ -261,16 +286,11 @@ export const Header: React.FC<HeaderProps> = ({
 
             <div className="flex items-center gap-2">
               <button
-                onClick={() =>
-                  toastInfo(
-                    language === 'en' ? 'Opening Onboard Tenant wizard...' : 'Abriendo asistente de nuevo inquilino...',
-                    language === 'en' ? 'New Lease' : 'Nuevo Contrato'
-                  )
-                }
+                onClick={() => onNewTenant?.()}
                 className="flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl font-bold text-[11px] sm:text-xs text-[#070D18] bg-gradient-to-r from-[#F3D270] via-[#D4AF37] to-[#B89222] hover:opacity-95 transition-all shadow-md shadow-[#D4AF37]/20 whitespace-nowrap cursor-pointer shrink-0"
               >
                 <Plus size={13} strokeWidth={2.5} />
-                <span>{language === 'en' ? 'New Lease' : 'Nuevo Contrato'}</span>
+                <span>{language === 'en' ? 'New Tenant' : 'Nuevo Inquilino'}</span>
               </button>
               {renderRightUtilities()}
             </div>

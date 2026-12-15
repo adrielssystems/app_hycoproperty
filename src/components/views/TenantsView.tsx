@@ -18,6 +18,7 @@ import {
   Copy,
   ExternalLink,
   PenTool,
+  Pencil,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
@@ -57,6 +58,8 @@ interface TenantsViewProps {
   currentFilter?: string;
   searchQuery?: string;
   onOpenNewSuite?: () => void;
+  onOpenNewTenant?: () => void;
+  onEditTenant?: (tenant: Tenant) => void;
   onRefreshData?: () => void;
 }
 
@@ -67,6 +70,8 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
   currentFilter = 'ALL',
   searchQuery = '',
   onOpenNewSuite,
+  onOpenNewTenant,
+  onEditTenant,
   onRefreshData,
 }) => {
   const { language } = useLanguage();
@@ -99,13 +104,13 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
     return activeTenantsList.filter((item) => {
       const matchesSearch =
         !searchQuery ||
-        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.property_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (item.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (item.company || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (item.email || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (item.property_name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
         (item.property_address && item.property_address.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        item.suite_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.qbo_customer_id.toLowerCase().includes(searchQuery.toLowerCase());
+        (item.suite_number || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (item.qbo_customer_id || '').toLowerCase().includes(searchQuery.toLowerCase());
 
       const matchesStatus =
         !currentFilter ||
@@ -351,7 +356,7 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
                         </span>
                       )}
                       <span className="text-[10px] text-white/40 font-mono tracking-tight">
-                        QBO ID: {item.qbo_customer_id.replace('QBO-', 'ACCT-')}
+                        QBO ID: {item.qbo_customer_id ? item.qbo_customer_id.replace('QBO-', 'ACCT-') : '—'}
                       </span>
                     </div>
                   </td>
@@ -359,6 +364,15 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
                   {/* Action Buttons */}
                   <td className="py-4 px-6 text-right">
                     <div className="flex items-center justify-end gap-2">
+                      {onEditTenant && (
+                        <button
+                          onClick={() => onEditTenant(item)}
+                          title={language === 'en' ? 'Edit Tenant' : 'Editar Inquilino'}
+                          className="p-2 rounded-lg bg-white/[0.04] hover:bg-[#D4AF37]/20 text-white/70 hover:text-[#F3D270] transition-colors cursor-pointer"
+                        >
+                          <Pencil size={14} />
+                        </button>
+                      )}
                       <button
                         onClick={() => setSelectedTenantForOverrides(item)}
                         title={language === 'en' ? 'Lease CAM Rules & Overrides' : 'Reglas CAM de Contrato'}

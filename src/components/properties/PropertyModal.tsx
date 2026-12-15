@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { MediaUploadProcessor, MediaGalleryItem } from './MediaUploadProcessor';
 import { useLanguage } from '@/context/LanguageContext';
+import { HYCO_COMPANIES } from '@/lib/hycoCompanies';
 
 export interface PropertyData {
   id?: number;
@@ -160,12 +161,23 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
               </select>
             </div>
 
-            <Input
-              label={language === 'en' ? 'Building Name' : 'Nombre del Edificio'}
-              placeholder="e.g. HYCO Zionsville Holdings LLC"
-              value={legalName}
-              onChange={(e) => setLegalName(e.target.value)}
-            />
+            <div className="w-full">
+              <label className="block text-xs font-medium text-white/70 mb-1.5">
+                {language === 'en' ? 'Building Name (Company / LLC)' : 'Nombre del Edificio (Compañía / LLC)'}
+              </label>
+              <input
+                list="hyco-companies-list"
+                placeholder="Select or type LLC (e.g. H&R INVESTMENTS LLC)"
+                value={legalName}
+                onChange={(e) => setLegalName(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl glass-input text-xs sm:text-sm text-white placeholder-white/30 focus:outline-none focus:border-[#D4AF37]/50"
+              />
+              <datalist id="hyco-companies-list">
+                {HYCO_COMPANIES.map((comp) => (
+                  <option key={comp} value={comp} />
+                ))}
+              </datalist>
+            </div>
 
             <Input
               label={language === 'en' ? 'Street Address & City' : 'Dirección y Ubicación'}

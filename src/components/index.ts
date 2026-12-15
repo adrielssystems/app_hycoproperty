@@ -26,6 +26,9 @@ export * from './properties/PropertyModal';
 export * from './properties/EditSuiteModal';
 export * from './properties/MediaUploadProcessor';
 
+// Tenants
+export * from './tenants/TenantModal';
+
 // Billing & Tickets
 export * from './InvoicesTable';
 export * from './TicketsList';

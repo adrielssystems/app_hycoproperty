@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, connection } from 'next/server';
 import { query } from '@/lib/db';
 import { initAndSeedDatabase } from '@/lib/seed';
 
@@ -10,6 +10,8 @@ const FALLBACK_TICKETS: any[] = [];
 const FALLBACK_TENANTS: any[] = [];
 
 export async function GET() {
+  // Force request-time execution (never prerender this route at build time)
+  await connection();
   try {
     try {
       await initAndSeedDatabase();
@@ -51,15 +53,20 @@ export async function GET() {
         t.company,
         t.email,
         t.phone,
+        t.property_id,
         t.property_name,
         p.address AS property_address,
         t.suite_number,
         t.monthly_rent,
         t.cam_monthly AS cam_fee,
+        t.security_deposit,
         t.lease_start,
         t.lease_end,
         t.rent_increase_pct,
         t.next_rent_increase_date,
+        t.coi_insurer,
+        t.coi_expiration_date,
+        t.lease_status,
         t.qbo_customer_id,
         t.status
       FROM tenants t
