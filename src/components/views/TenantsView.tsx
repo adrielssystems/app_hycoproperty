@@ -306,17 +306,19 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
                   <td className="py-4 px-6">
                     {(() => {
                       const days = getDaysRemaining(item.lease_end);
+                      const startFmt = item.lease_start ? String(item.lease_start).slice(0, 10) : '—';
+                      const endFmt = item.lease_end ? String(item.lease_end).slice(0, 10) : '—';
                       return (
                         <div>
                           <div className="flex items-center gap-1.5 text-white/80 font-medium font-mono text-xs">
                             <Calendar size={13} className="text-white/40" />
-                            <span>{item.lease_start} &rarr; {item.lease_end}</span>
+                            <span>{startFmt} &rarr; {endFmt}</span>
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5">
                             <span
                               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                 days > 90
-                                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                                  ? 'bg-white/[0.05] text-white/75 border border-white/[0.1]'
                                   : days > 30
                                   ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
                                   : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
@@ -345,12 +347,12 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
                   <td className="py-4 px-6">
                     <div className="flex flex-col gap-1">
                       {item.status === 'ACTIVE' ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 w-fit">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/[0.05] text-white/90 border border-white/[0.12] w-fit">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#F3D270]" />
                           {language === 'en' ? 'Active Lease' : 'Contrato Activo'}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 w-fit">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30 w-fit">
                           <AlertCircle size={10} />
                           {language === 'en' ? 'Renewal Due' : 'Por Renovar'}
                         </span>
@@ -390,7 +392,7 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
                           )
                         }
                         title={language === 'en' ? 'Send 90-Day Renewal Notice (SMS & Email)' : 'Enviar Alerta 90 Días (SMS y Email)'}
-                        className="p-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 transition-colors cursor-pointer"
+                        className="p-2 rounded-lg bg-white/[0.04] hover:bg-[#D4AF37]/20 text-white/70 hover:text-[#F3D270] transition-colors cursor-pointer"
                       >
                         <MessageSquare size={14} />
                       </button>
@@ -464,11 +466,11 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
 
               <div className="flex items-center justify-between pt-2 border-t border-white/[0.04] text-[11px]">
                 {item.status === 'ACTIVE' ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Active
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/[0.05] text-white/90 border border-white/[0.12]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#F3D270]" /> Active
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30">
                     <AlertCircle size={10} /> Renewal Due
                   </span>
                 )}

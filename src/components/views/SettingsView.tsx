@@ -312,8 +312,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 u.role === 'SUPER_ADMIN'
                                   ? 'bg-[#D4AF37]/20 text-[#F3D270] border-[#D4AF37]/40'
                                   : u.role === 'ADMIN'
-                                  ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
-                                  : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                  ? 'bg-white/[0.08] text-white border-white/20'
+                                  : 'bg-white/[0.04] text-white/75 border-white/10'
                               }`}
                             >
                               {u.role}

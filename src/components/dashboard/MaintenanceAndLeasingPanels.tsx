@@ -42,7 +42,7 @@ export const MaintenanceRequestSummaryCard: React.FC<{
     <div className="glass-card rounded-2xl border border-white/[0.08] p-5 space-y-4">
       <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300">
+          <div className="w-8 h-8 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#F3D270]">
             <Wrench size={15} />
           </div>
           <h2 className="text-sm font-bold text-white tracking-tight">
@@ -64,7 +64,7 @@ export const MaintenanceRequestSummaryCard: React.FC<{
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-2 gap-2.5">
         <div className="p-2.5 rounded-xl bg-[#070D18]/75 border border-white/[0.06]">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-white/45 flex items-center gap-1">
-            <Clock size={10} className="text-sky-400" />
+            <Clock size={10} className="text-[#F3D270]" />
             {language === 'en' ? 'Open Requests' : 'Abiertos'}
           </span>
           <span className="text-lg font-extrabold font-mono text-white mt-0.5 block">
@@ -72,41 +72,41 @@ export const MaintenanceRequestSummaryCard: React.FC<{
           </span>
         </div>
 
-        <div className="p-2.5 rounded-xl bg-[#070D18]/75 border border-rose-500/20">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-rose-400 flex items-center gap-1">
-            <Flame size={10} />
+        <div className="p-2.5 rounded-xl bg-[#070D18]/75 border border-white/[0.06]">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-white/45 flex items-center gap-1">
+            <Flame size={10} className={data.urgentRequests > 0 ? 'text-rose-400' : 'text-white/45'} />
             {language === 'en' ? 'Urgent' : 'Urgentes'}
           </span>
-          <span className="text-lg font-extrabold font-mono text-rose-400 mt-0.5 block">
+          <span className={`text-lg font-extrabold font-mono mt-0.5 block ${data.urgentRequests > 0 ? 'text-rose-400' : 'text-white'}`}>
             {data.urgentRequests}
           </span>
         </div>
 
         <div className="p-2.5 rounded-xl bg-[#070D18]/75 border border-white/[0.06]">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-300/80 block">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-white/45 block">
             {language === 'en' ? 'In Progress' : 'En Proceso'}
           </span>
-          <span className="text-lg font-extrabold font-mono text-amber-300 mt-0.5 block">
+          <span className="text-lg font-extrabold font-mono text-white mt-0.5 block">
             {data.inProgress}
           </span>
         </div>
 
         <div className="p-2.5 rounded-xl bg-[#070D18]/75 border border-white/[0.06]">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-rose-300/80 flex items-center gap-1">
-            <AlertCircle size={10} />
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-white/45 flex items-center gap-1">
+            <AlertCircle size={10} className={data.overdueRequests > 0 ? 'text-rose-400' : 'text-white/45'} />
             {language === 'en' ? 'Overdue' : 'Vencidos'}
           </span>
-          <span className="text-lg font-extrabold font-mono text-rose-300 mt-0.5 block">
+          <span className={`text-lg font-extrabold font-mono mt-0.5 block ${data.overdueRequests > 0 ? 'text-rose-400' : 'text-white'}`}>
             {data.overdueRequests}
           </span>
         </div>
 
         <div className="p-2.5 rounded-xl bg-[#070D18]/75 border border-white/[0.06]">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400/80 flex items-center gap-1">
-            <CheckCircle2 size={10} />
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-white/45 flex items-center gap-1">
+            <CheckCircle2 size={10} className="text-[#F3D270]" />
             {language === 'en' ? 'Completed' : 'Completados'}
           </span>
-          <span className="text-lg font-extrabold font-mono text-emerald-400 mt-0.5 block">
+          <span className="text-lg font-extrabold font-mono text-white mt-0.5 block">
             {data.completedRequests}
           </span>
         </div>
@@ -135,7 +135,7 @@ export const LeasingAvailabilityCard: React.FC<{
     <div className="glass-card rounded-2xl border border-white/[0.08] p-5 space-y-4">
       <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+          <div className="w-8 h-8 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#F3D270]">
             <KeyRound size={15} />
           </div>
           <h2 className="text-sm font-bold text-white tracking-tight">
@@ -168,7 +168,7 @@ export const LeasingAvailabilityCard: React.FC<{
           <span className="text-[10px] font-semibold uppercase tracking-wider text-white/45 block">
             {language === 'en' ? 'Avail. SF' : 'SF Disp.'}
           </span>
-          <span className="text-base font-extrabold font-mono text-sky-300 mt-0.5 block">
+          <span className="text-base font-extrabold font-mono text-white mt-0.5 block">
             {Math.round(data.availableSqft).toLocaleString('en-US')}
           </span>
         </div>
@@ -195,19 +195,19 @@ export const LeasingAvailabilityCard: React.FC<{
           <span className="text-white/70">
             {language === 'en' ? 'Lease Proposals Sent' : 'Propuestas Enviadas'}
           </span>
-          <span className="font-mono font-bold text-sky-400">{data.leaseProposalsSent}</span>
+          <span className="font-mono font-bold text-white">{data.leaseProposalsSent}</span>
         </div>
         <div className="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-white/[0.02]">
           <span className="text-white/70">
             {language === 'en' ? 'Pending Lease Agreements' : 'Contratos Pendientes'}
           </span>
-          <span className="font-mono font-bold text-amber-300">{data.pendingLeaseAgreements}</span>
+          <span className="font-mono font-bold text-white">{data.pendingLeaseAgreements}</span>
         </div>
         <div className="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-white/[0.02]">
           <span className="text-white/70">
             {language === 'en' ? 'Upcoming Occupancies' : 'Próximas Ocupaciones'}
           </span>
-          <span className="font-mono font-bold text-emerald-400">{data.upcomingOccupancies}</span>
+          <span className="font-mono font-bold text-[#F3D270]">{data.upcomingOccupancies}</span>
         </div>
       </div>
     </div>

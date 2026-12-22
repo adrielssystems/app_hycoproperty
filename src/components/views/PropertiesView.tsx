@@ -289,7 +289,7 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
                             <span
                               className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
                                 displayType === 'Residential'
-                                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
+                                  ? 'bg-white/[0.06] text-white/80 border-white/15'
                                   : 'bg-[#D4AF37]/10 text-[#F3D270] border-[#D4AF37]/25'
                               }`}
                             >
@@ -435,8 +435,8 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
                                                 <Globe size={10} /> For Lease
                                               </span>
                                             ) : (
-                                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                                                <CheckCircle2 size={10} /> Occupied
+                                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/[0.05] text-white/80 border border-white/15">
+                                                <CheckCircle2 size={10} className="text-[#F3D270]" /> Occupied
                                               </span>
                                             )}
                                           </td>
@@ -562,8 +562,8 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
                             <Globe size={10} /> For Lease
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                            <CheckCircle2 size={10} /> Occupied
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/[0.05] text-white/80 border border-white/15">
+                            <CheckCircle2 size={10} className="text-[#F3D270]" /> Occupied
                           </span>
                         )}
                       </td>

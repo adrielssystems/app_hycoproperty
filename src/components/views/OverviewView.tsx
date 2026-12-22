@@ -334,7 +334,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({ onNavigateTab }) => 
               <span className="text-[11px] font-semibold uppercase tracking-wider text-white/55">
                 {language === 'en' ? 'Total Units' : 'Total Unidades'}
               </span>
-              <div className="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+              <div className="w-8 h-8 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#F3D270]">
                 <DoorClosed size={15} />
               </div>
             </div>
@@ -342,11 +342,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({ onNavigateTab }) => 
               {kpis.totalUnits}
             </div>
             <div className="flex items-center gap-2 mt-2 text-[11px]">
-              <span className="text-emerald-400 font-semibold">
+              <span className="text-white/75 font-medium">
                 {kpis.occupiedUnits} {language === 'en' ? 'Occupied' : 'Ocupadas'}
               </span>
               <span className="text-white/30">·</span>
-              <span className="text-amber-300 font-semibold">
+              <span className="text-white/55 font-medium">
                 {kpis.availableUnits} {language === 'en' ? 'Available' : 'Disponibles'}
               </span>
             </div>
@@ -361,7 +361,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({ onNavigateTab }) => 
               <span className="text-[11px] font-semibold uppercase tracking-wider text-white/55">
                 {language === 'en' ? 'Occupancy Rate' : 'Tasa de Ocupación'}
               </span>
-              <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+              <div className="w-8 h-8 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#F3D270]">
                 <Percent size={15} />
               </div>
             </div>
@@ -394,21 +394,21 @@ export const OverviewView: React.FC<OverviewViewProps> = ({ onNavigateTab }) => 
               <span className="text-[11px] font-semibold uppercase tracking-wider text-white/55">
                 {language === 'en' ? 'Upcoming Lease Expirations' : 'Vencimientos de Contrato'}
               </span>
-              <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300">
+              <div className="w-8 h-8 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#F3D270]">
                 <CalendarClock size={15} />
               </div>
             </div>
             <div className="text-2xl font-extrabold text-white mt-2 font-mono">
               {kpis.upcomingLeaseExpirations.total90}
             </div>
-            <div className="flex items-center gap-2 mt-2 text-[10px] font-mono font-bold">
-              <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400">
+            <div className="flex items-center gap-2 mt-2 text-[10px] font-mono font-semibold">
+              <span className="px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-white/70">
                 30d: {kpis.upcomingLeaseExpirations.days30}
               </span>
-              <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">
+              <span className="px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-white/70">
                 60d: {kpis.upcomingLeaseExpirations.days60}
               </span>
-              <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400">
+              <span className="px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-white/70">
                 90d: {kpis.upcomingLeaseExpirations.days90}
               </span>
             </div>
@@ -443,13 +443,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({ onNavigateTab }) => 
           {/* KPI 6: Monthly Rent Collected */}
           <div
             onClick={() => onNavigateTab('billing')}
-            className="glass-card rounded-2xl border border-emerald-500/20 hover:border-emerald-500/40 p-4 transition-all cursor-pointer"
+            className="glass-card rounded-2xl border border-white/[0.08] hover:border-[#D4AF37]/35 p-4 transition-all cursor-pointer"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400/90">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-white/55">
                 {language === 'en' ? 'Monthly Rent Collected' : 'Renta Mensual Cobrada'}
               </span>
-              <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+              <div className="w-8 h-8 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#F3D270]">
                 <CheckCircle2 size={15} />
               </div>
             </div>
@@ -457,11 +457,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({ onNavigateTab }) => 
               <span className="text-2xl font-extrabold text-white font-mono">
                 {fmtUsd(kpis.monthlyRentCollected)}
               </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono bg-white/[0.05] text-[#F3D270] border border-white/[0.1]">
                 {financials.collectionRate.toFixed(1)}%
               </span>
             </div>
-            <div className="text-[11px] text-emerald-400/75 mt-1.5">
+            <div className="text-[11px] text-white/45 mt-1.5">
               {language === 'en'
                 ? 'Reconciled rent & CAM collections'
                 : 'Cobros conciliados de renta y CAM'}
@@ -471,13 +471,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({ onNavigateTab }) => 
           {/* KPI 7: Outstanding Balance (Pending vs Overdue) */}
           <div
             onClick={() => onNavigateTab('billing')}
-            className="glass-card rounded-2xl border border-amber-500/20 hover:border-amber-500/40 p-4 transition-all cursor-pointer"
+            className="glass-card rounded-2xl border border-white/[0.08] hover:border-[#D4AF37]/35 p-4 transition-all cursor-pointer"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-300/90">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-white/55">
                 {language === 'en' ? 'Outstanding Balance' : 'Saldo Pendiente'}
               </span>
-              <div className="w-8 h-8 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
+              <div className="w-8 h-8 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#F3D270]">
                 <AlertCircle size={15} />
               </div>
             </div>
@@ -485,11 +485,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({ onNavigateTab }) => 
               {fmtUsd(kpis.outstandingTotal)}
             </div>
             <div className="flex items-center gap-3 mt-1.5 text-[11px] font-mono">
-              <span className="text-amber-300 font-semibold">
+              <span className="text-white/70 font-medium">
                 {language === 'en' ? 'Pending:' : 'Pendiente:'} {fmtUsd(kpis.outstandingPending)}
               </span>
               <span className="text-white/25">|</span>
-              <span className="text-rose-400 font-bold">
+              <span className={kpis.outstandingOverdue > 0 ? 'text-rose-400 font-semibold' : 'text-white/55 font-medium'}>
                 {language === 'en' ? 'Overdue:' : 'Vencido:'} {fmtUsd(kpis.outstandingOverdue)}
               </span>
             </div>

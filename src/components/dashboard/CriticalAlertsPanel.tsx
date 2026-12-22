@@ -83,7 +83,7 @@ export const CriticalAlertsPanel: React.FC<CriticalAlertsPanelProps> = ({
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3 pb-3 border-b border-white/[0.06]">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
+          <div className="w-8 h-8 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#F3D270]">
             <AlertTriangle size={16} />
           </div>
           <div>

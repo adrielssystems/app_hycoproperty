@@ -127,10 +127,10 @@ export const FinancialOverviewPanel: React.FC<FinancialOverviewPanelProps> = ({
             </div>
 
             <div className="p-3 rounded-xl bg-[#070D18]/75 border border-white/[0.06]">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-rose-400/80 block">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-white/45 block">
                 {language === 'en' ? 'Operating Expenses' : 'Gastos Operativos'}
               </span>
-              <span className="text-base font-bold font-mono text-rose-300 mt-1 block">
+              <span className="text-base font-bold font-mono text-white/90 mt-1 block">
                 {fmtCurrency(financials.operatingExpenses)}
               </span>
             </div>
@@ -151,38 +151,30 @@ export const FinancialOverviewPanel: React.FC<FinancialOverviewPanelProps> = ({
               <span className="text-[10px] font-bold uppercase tracking-wider text-white/45 block">
                 {language === 'en' ? 'Collection Rate' : 'Tasa de Cobro'}
               </span>
-              <span
-                className={`text-lg font-extrabold font-mono mt-0.5 block ${
-                  financials.collectionRate >= 90
-                    ? 'text-emerald-400'
-                    : financials.collectionRate >= 70
-                    ? 'text-amber-300'
-                    : 'text-rose-400'
-                }`}
-              >
+              <span className="text-lg font-extrabold font-mono mt-0.5 block text-white">
                 {financials.collectionRate.toFixed(1)}%
               </span>
             </div>
           </div>
 
           {/* Security Deposits Held — Strictly Separate from Income */}
-          <div className="p-3 rounded-xl bg-sky-500/[0.06] border border-sky-500/20 flex items-center justify-between gap-3">
+          <div className="p-3 rounded-xl bg-[#070D18]/75 border border-white/[0.06] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-sky-500/15 border border-sky-500/25 flex items-center justify-center text-sky-400 shrink-0">
+              <div className="w-7 h-7 rounded-lg bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#F3D270] shrink-0">
                 <Landmark size={13} />
               </div>
               <div>
                 <span className="text-xs font-bold text-white block">
                   {language === 'en' ? 'Security Deposits Held' : 'Depósitos en Garantía'}
                 </span>
-                <span className="text-[10px] text-sky-300/80 block">
+                <span className="text-[10px] text-white/45 block">
                   {language === 'en'
                     ? 'Escrow Liability · Excluded from Rental Income'
                     : 'Custodia Independiente · No Contabilizado como Ingreso'}
                 </span>
               </div>
             </div>
-            <span className="text-sm font-extrabold font-mono text-sky-300 shrink-0">
+            <span className="text-sm font-extrabold font-mono text-[#F3D270] shrink-0">
               {fmtCurrency(financials.securityDepositsHeld)}
             </span>
           </div>
@@ -197,7 +189,7 @@ export const FinancialOverviewPanel: React.FC<FinancialOverviewPanelProps> = ({
                 <ShieldCheck size={11} className="text-[#F3D270]" />
                 {language === 'en' ? 'Accounts Receivable (A/R)' : 'Cuentas por Cobrar (A/R)'}
               </span>
-              <span className="text-xs font-bold font-mono text-amber-300">
+              <span className="text-xs font-bold font-mono text-white">
                 {fmtCurrency(financials.accountsReceivable.total)}
               </span>
             </div>
@@ -228,25 +220,25 @@ export const FinancialOverviewPanel: React.FC<FinancialOverviewPanelProps> = ({
             <div className="grid grid-cols-4 gap-1 text-[10px] font-mono">
               <div>
                 <span className="text-white/40 block">0–30d</span>
-                <span className="text-emerald-400 font-semibold">
+                <span className="text-white/80 font-semibold">
                   {fmtCurrency(financials.accountsReceivable.current)}
                 </span>
               </div>
               <div>
                 <span className="text-white/40 block">31–60d</span>
-                <span className="text-amber-300 font-semibold">
+                <span className="text-white/80 font-semibold">
                   {fmtCurrency(financials.accountsReceivable.days31_60)}
                 </span>
               </div>
               <div>
                 <span className="text-white/40 block">61–90d</span>
-                <span className="text-rose-300 font-semibold">
+                <span className={financials.accountsReceivable.days61_90 > 0 ? 'text-rose-400 font-semibold' : 'text-white/60 font-semibold'}>
                   {fmtCurrency(financials.accountsReceivable.days61_90)}
                 </span>
               </div>
               <div className="text-right">
                 <span className="text-white/40 block">90+d</span>
-                <span className="text-rose-400 font-semibold">
+                <span className={financials.accountsReceivable.days90Plus > 0 ? 'text-rose-400 font-semibold' : 'text-white/60 font-semibold'}>
                   {fmtCurrency(financials.accountsReceivable.days90Plus)}
                 </span>
               </div>
@@ -368,7 +360,7 @@ export const FinancialOverviewPanel: React.FC<FinancialOverviewPanelProps> = ({
               <span className="text-[10px] uppercase tracking-wider text-white/40 block">
                 {language === 'en' ? 'Projected Annual NOI' : 'NOI Anual Proyectado'}
               </span>
-              <span className="text-xs font-bold font-mono text-emerald-400">
+              <span className="text-xs font-bold font-mono text-white">
                 {fmtCurrency(financials.monthlyPnl.reduce((a, b) => a + b.noi, 0))}
               </span>
             </div>

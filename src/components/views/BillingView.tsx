@@ -728,7 +728,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                             {inv.invoice_number}
                           </div>
                           {syncedToQbo ? (
-                            <span className="text-[10px] text-emerald-400 font-mono flex items-center gap-1 mt-0.5">
+                            <span className="text-[10px] text-[#F3D270] font-mono flex items-center gap-1 mt-0.5">
                               <ShieldCheck size={10} />
                               QBO #{inv.qbo_invoice_id}
                             </span>
@@ -743,7 +743,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         <td className="py-4 px-6">
                           <div className="font-medium text-white">{inv.tenant_name}</div>
                           {inv.qbo_payment_id && (
-                            <span className="text-[10px] text-emerald-400/80 font-mono">
+                            <span className="text-[10px] text-white/55 font-mono">
                               QBO Payment #{inv.qbo_payment_id}
                             </span>
                           )}
@@ -771,7 +771,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         <td className="py-4 px-6">
                           <div className="font-medium text-white/80 font-mono">{cleanDue}</div>
                           {inv.paid_at && (
-                            <span className="text-[10px] text-emerald-400">
+                            <span className="text-[10px] text-white/55">
                               {language === 'en' ? 'Paid:' : 'Pagado:'}{' '}
                               {String(inv.paid_at).split('T')[0].split(' ')[0]}
                             </span>
@@ -780,8 +780,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
                         <td className="py-4 px-6">
                           {inv.status === 'PAID' ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                              <CheckCircle2 size={11} />
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-white/[0.05] text-white/90 border border-white/15">
+                              <CheckCircle2 size={11} className="text-[#F3D270]" />
                               {language === 'en' ? 'Paid & Reconciled' : 'Pagado & Conciliado'}
                             </span>
                           ) : inv.status === 'VOIDED' ? (
@@ -979,54 +979,54 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
             <div className="p-4 rounded-2xl bg-[#091322]/90 border border-white/[0.08] flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider block">
+                <span className="text-[11px] font-semibold text-white/55 uppercase tracking-wider block">
                   {language === 'en' ? 'Recoverable CAM' : 'CAM Recuperable'}
                 </span>
                 <span className="text-xl font-extrabold text-white mt-1 block">
                   ${expenseMetrics.recoverable.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </span>
-                <span className="text-[10px] text-emerald-400/80">
+                <span className="text-[10px] text-white/45">
                   {expenseMetrics.total > 0
                     ? ((expenseMetrics.recoverable / expenseMetrics.total) * 100).toFixed(1)
                     : 0}
                   % {language === 'en' ? 'pro-rata recoverable' : 'recuperable'}
                 </span>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+              <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#F3D270]">
                 <CheckCircle2 size={20} />
               </div>
             </div>
 
             <div className="p-4 rounded-2xl bg-[#091322]/90 border border-white/[0.08] flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-semibold text-amber-300 uppercase tracking-wider block">
+                <span className="text-[11px] font-semibold text-white/55 uppercase tracking-wider block">
                   {language === 'en' ? 'Lease-Specific' : 'Por Contrato'}
                 </span>
                 <span className="text-xl font-extrabold text-white mt-1 block">
                   ${expenseMetrics.leaseSpecific.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </span>
-                <span className="text-[10px] text-amber-300/80">
+                <span className="text-[10px] text-white/45">
                   {language === 'en' ? 'Subject to lease terms' : 'Sujeto a cláusulas'}
                 </span>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300">
+              <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#F3D270]">
                 <Sliders size={20} />
               </div>
             </div>
 
             <div className="p-4 rounded-2xl bg-[#091322]/90 border border-white/[0.08] flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-semibold text-rose-400 uppercase tracking-wider block">
+                <span className="text-[11px] font-semibold text-white/55 uppercase tracking-wider block">
                   {language === 'en' ? 'Owner Non-Recoverable' : 'No Recuperable'}
                 </span>
                 <span className="text-xl font-extrabold text-white mt-1 block">
                   ${expenseMetrics.nonRecoverable.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </span>
-                <span className="text-[10px] text-rose-400/80">
+                <span className="text-[10px] text-white/45">
                   {language === 'en' ? 'Landlord overhead / capital' : 'Absorbido por dueño'}
                 </span>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
+              <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#F3D270]">
                 <ShieldCheck size={20} />
               </div>
             </div>
@@ -1044,7 +1044,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 type="button"
                 onClick={() => void handleSyncQboExpenses()}
                 disabled={isSyncingQboExpenses}
-                className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                className="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-white border border-white/[0.12] text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
               >
                 <RefreshCw size={13} className={isSyncingQboExpenses ? 'animate-spin' : ''} />
                 <span>
@@ -1117,12 +1117,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
                         <td className="py-4 px-6">
                           {exp.default_recovery === 'Recoverable' ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                              <CheckCircle2 size={11} />
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-white/[0.05] text-white/85 border border-white/15">
+                              <CheckCircle2 size={11} className="text-[#F3D270]" />
                               {language === 'en' ? 'Recoverable' : 'Recuperable'}
                             </span>
                           ) : exp.default_recovery === 'Lease-Specific' ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#D4AF37]/10 text-[#F3D270] border border-[#D4AF37]/25">
                               <Sliders size={11} />
                               {language === 'en' ? 'Lease-Specific' : 'Por Contrato'}
                             </span>
@@ -1259,12 +1259,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
                           <td className="py-4 px-6">
                             {m.default_recovery === 'Recoverable' ? (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                                <CheckCircle2 size={11} />
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-white/[0.05] text-white/85 border border-white/15">
+                                <CheckCircle2 size={11} className="text-[#F3D270]" />
                                 {language === 'en' ? 'Recoverable' : 'Recuperable'}
                               </span>
                             ) : m.default_recovery === 'Lease-Specific' ? (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#D4AF37]/10 text-[#F3D270] border border-[#D4AF37]/25">
                                 <Sliders size={11} />
                                 {language === 'en' ? 'Lease-Specific' : 'Por Contrato'}
                               </span>
@@ -1351,31 +1351,31 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 <span className="text-xl font-extrabold text-white mt-1 block">
                   ${camData.metrics.total_building_expenses.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </span>
-                <span className="text-[10px] text-[#F3D270]">
+                <span className="text-[10px] text-white/45">
                   FY {camData.fiscal_year} {language === 'en' ? 'incurred total' : 'incurrido total'}
                 </span>
               </div>
 
               <div className="p-4 rounded-2xl bg-[#091322]/90 border border-white/[0.08]">
-                <span className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider block">
+                <span className="text-[11px] font-semibold text-white/55 uppercase tracking-wider block">
                   {language === 'en' ? 'General Recoverable Pool' : 'Fondo General Recuperable'}
                 </span>
                 <span className="text-xl font-extrabold text-white mt-1 block">
                   ${camData.metrics.total_general_recoverable.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </span>
-                <span className="text-[10px] text-emerald-400/80">
+                <span className="text-[10px] text-white/45">
                   {language === 'en' ? 'Passed pro-rata to all tenants' : 'Distribuido pro-rata'}
                 </span>
               </div>
 
               <div className="p-4 rounded-2xl bg-[#091322]/90 border border-white/[0.08]">
-                <span className="text-[11px] font-semibold text-amber-300 uppercase tracking-wider block">
+                <span className="text-[11px] font-semibold text-white/55 uppercase tracking-wider block">
                   {language === 'en' ? 'Lease-Specific Pool' : 'Fondo por Contrato'}
                 </span>
                 <span className="text-xl font-extrabold text-white mt-1 block">
                   ${camData.metrics.total_lease_specific.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </span>
-                <span className="text-[10px] text-amber-300/80">
+                <span className="text-[10px] text-white/45">
                   {language === 'en' ? 'Allocated per lease clauses' : 'Según cláusulas de contrato'}
                 </span>
               </div>
@@ -1447,7 +1447,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
                         <td className="py-4 px-6">
                           <div className="font-medium text-white">{rec.area_sqft.toLocaleString()} sqft</div>
-                          <span className="text-[11px] text-emerald-400 font-bold">
+                          <span className="text-[11px] text-white/55 font-semibold">
                             {rec.pro_rata_share_pct.toFixed(2)}%
                           </span>
                         </td>
@@ -1482,21 +1482,21 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         <td className="py-4 px-6">
                           {rec.adjustment_status === 'UNDERBILLED' ? (
                             <div>
-                              <div className="font-extrabold text-amber-300 flex items-center gap-1">
+                              <div className="font-extrabold text-[#F3D270] flex items-center gap-1">
                                 <ArrowUpRight size={13} />
                                 +${rec.adjustment_balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                               </div>
-                              <span className="inline-block mt-0.5 px-2 py-0.5 rounded text-[9px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                              <span className="inline-block mt-0.5 px-2 py-0.5 rounded text-[9px] font-bold bg-[#D4AF37]/15 text-[#F3D270] border border-[#D4AF37]/30">
                                 {language === 'en' ? 'Underbilled (Invoice Due)' : 'Sub-facturado (Debe)'}
                               </span>
                             </div>
                           ) : rec.adjustment_status === 'OVERBILLED' ? (
                             <div>
-                              <div className="font-extrabold text-emerald-400 flex items-center gap-1">
+                              <div className="font-extrabold text-white flex items-center gap-1">
                                 <ArrowDownLeft size={13} />
                                 -${Math.abs(rec.adjustment_balance).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                               </div>
-                              <span className="inline-block mt-0.5 px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                              <span className="inline-block mt-0.5 px-2 py-0.5 rounded text-[9px] font-bold bg-white/[0.06] text-white/80 border border-white/15">
                                 {language === 'en' ? 'Overbilled (Credit Due)' : 'Sobre-facturado (Crédito)'}
                               </span>
                             </div>

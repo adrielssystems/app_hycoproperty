@@ -577,7 +577,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         <div className="flex flex-wrap items-center gap-2 self-end sm:self-center">
           <button
             onClick={handleExportExcel}
-            className="px-3.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-3.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white/80 hover:text-white border border-white/[0.08] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <FileSpreadsheet size={13} />
             {language === 'en' ? 'Export Excel' : 'Exportar Excel'}
@@ -1033,7 +1033,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
               <div className="glass-card p-5 rounded-2xl border border-white/[0.08]">
                 <span className="text-[11px] font-semibold text-white/50 uppercase tracking-wider">Balance Due</span>
-                <div className={`text-xl font-extrabold font-mono mt-1 ${rentRollTotals.balance > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                <div className={`text-xl font-extrabold font-mono mt-1 ${rentRollTotals.balance > 0 ? 'text-rose-400' : 'text-white'}`}>
                   ${rentRollTotals.balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                 </div>
               </div>
@@ -1081,7 +1081,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                               row.status === 'PAST_DUE'
                                 ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
-                                : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                                : 'bg-white/[0.05] text-white/85 border border-white/15'
                             }`}
                           >
                             {row.status}
