@@ -144,14 +144,16 @@ function parseDigestHeader(header: string): Record<string, string> {
 }
 
 /**
- * Performs an HTTP GET against a Hikvision ISAPI endpoint using HTTP Digest Authentication.
+ * Performs an HTTP GET or POST against a Hikvision ISAPI endpoint using HTTP Digest Authentication.
  */
 export async function fetchHikvisionIsapi(
   path: string,
   config: DvrConnectionConfig,
-  timeoutMs = 8000
+  timeoutMs = 8000,
+  options?: { method?: 'GET' | 'POST'; body?: string; contentType?: string }
 ): Promise<Response> {
   const { host, port, user, pass } = config;
+  const method = options?.method || 'GET';
   const baseUrl = `http://${host}${port && port !== '80' ? `:${port}` : ''}`;
   const url = `${baseUrl}${path}`;
 
@@ -160,8 +162,10 @@ export async function fetchHikvisionIsapi(
 
   let initialRes: Response;
   try {
+    // Send challenge probe without body so Hikvision replies 401 Digest immediately
     initialRes = await fetch(url, {
-      method: 'GET',
+      method,
+      headers: options?.contentType ? { 'Content-Type': options.contentType } : undefined,
       signal: controller1.signal,
       cache: 'no-store',
     });
@@ -177,8 +181,12 @@ export async function fetchHikvisionIsapi(
   if (!wwwAuth.toLowerCase().startsWith('digest')) {
     const basicToken = Buffer.from(`${user}:${pass}`).toString('base64');
     return fetch(url, {
-      method: 'GET',
-      headers: { Authorization: `Basic ${basicToken}` },
+      method,
+      headers: {
+        Authorization: `Basic ${basicToken}`,
+        ...(options?.contentType ? { 'Content-Type': options.contentType } : {}),
+      },
+      body: method === 'POST' ? options?.body : undefined,
       cache: 'no-store',
     });
   }
@@ -191,7 +199,7 @@ export async function fetchHikvisionIsapi(
   const cnonce = crypto.randomBytes(8).toString('hex');
 
   const ha1 = md5(`${user}:${realm}:${pass}`);
-  const ha2 = md5(`GET:${path}`);
+  const ha2 = md5(`${method}:${path}`);
   const responseHash = qop
     ? md5(`${ha1}:${nonce}:${nc}:${cnonce}:${qop}:${ha2}`)
     : md5(`${ha1}:${nonce}:${ha2}`);
@@ -215,10 +223,12 @@ export async function fetchHikvisionIsapi(
 
   try {
     return await fetch(url, {
-      method: 'GET',
+      method,
       headers: {
         Authorization: `Digest ${authParts.join(', ')}`,
+        ...(options?.contentType ? { 'Content-Type': options.contentType } : {}),
       },
+      body: method === 'POST' ? options?.body : undefined,
       signal: controller2.signal,
       cache: 'no-store',
     });
@@ -297,4 +307,202 @@ export async function fetchDvrSnapshot(
   const buffer = await res.arrayBuffer();
   const contentType = res.headers.get('content-type') || 'image/jpeg';
   return { buffer, contentType };
+}
+
+export interface DvrRecordingClip {
+  id: string;
+  trackId: number;
+  startTime: string;
+  endTime: string;
+  playbackURI: string;
+  durationSec: number;
+}
+
+function toHikvisionIsoTime(isoStr: string): string {
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return isoStr;
+  return d.toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
+export function toCompactHikvisionTime(isoStr: string): string {
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return isoStr.replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const yyyy = d.getUTCFullYear();
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  const mi = String(d.getUTCMinutes()).padStart(2, '0');
+  const ss = String(d.getUTCSeconds()).padStart(2, '0');
+  return `${yyyy}${mm}${dd}T${hh}${mi}${ss}Z`;
+}
+
+export async function searchDvrRecordings(
+  propertyId: number | string | undefined,
+  channelId: number,
+  startIso: string,
+  endIso: string
+): Promise<{ clips: DvrRecordingClip[]; notConfigured?: boolean; error?: string }> {
+  const config = await getDvrConfigForProperty(propertyId);
+  if (!config) {
+    return { clips: [], notConfigured: true, error: 'DVR not configured for this property' };
+  }
+
+  const startTime = toHikvisionIsoTime(startIso);
+  const endTime = toHikvisionIsoTime(endIso);
+  const trackIds = [channelId * 100 + 1];
+
+  for (const trackId of trackIds) {
+    const searchId = crypto.randomUUID().toUpperCase();
+    const xmlBody = `<?xml version="1.0" encoding="utf-8"?>
+<CMSearchDescription>
+  <searchID>${searchId}</searchID>
+  <trackList>
+    <trackID>${trackId}</trackID>
+  </trackList>
+  <timeSpanList>
+    <timeSpan>
+      <startTime>${startTime}</startTime>
+      <endTime>${endTime}</endTime>
+    </timeSpan>
+  </timeSpanList>
+  <maxResults>40</maxResults>
+  <searchResultPostion>0</searchResultPostion>
+  <metadataList>
+    <metadataDescriptor>//recordType.meta.std-cgi.com</metadataDescriptor>
+  </metadataList>
+</CMSearchDescription>`;
+
+    try {
+      const res = await fetchHikvisionIsapi('/ISAPI/ContentMgmt/search', config, 7000, {
+        method: 'POST',
+        body: xmlBody,
+        contentType: 'application/xml',
+      });
+
+      if (!res.ok) continue;
+      const xml = await res.text();
+      const items = xml.match(/<searchMatchItem[\s\S]*?<\/searchMatchItem>/gi) || [];
+      if (items.length === 0) continue;
+
+      const clips: DvrRecordingClip[] = items.map((block, idx) => {
+        const sTime = extractXmlTag(block, 'startTime') || startTime;
+        const eTime = extractXmlTag(block, 'endTime') || endTime;
+        const rawUri = extractXmlTag(block, 'playbackURI').replace(/&amp;/g, '&');
+        const parsedStart = new Date(sTime).getTime();
+        const parsedEnd = new Date(eTime).getTime();
+        const durationSec =
+          !isNaN(parsedStart) && !isNaN(parsedEnd) && parsedEnd > parsedStart
+            ? Math.round((parsedEnd - parsedStart) / 1000)
+            : 0;
+
+        return {
+          id: `${trackId}-${idx}-${sTime}`,
+          trackId,
+          startTime: sTime,
+          endTime: eTime,
+          playbackURI: rawUri,
+          durationSec,
+        };
+      });
+
+      return { clips };
+    } catch {
+      // Try fallback sub-track
+    }
+  }
+
+  return { clips: [] };
+}
+
+export function buildHikvisionPlaybackRtspUrl(
+  config: DvrConnectionConfig,
+  channelId: number,
+  startIso: string,
+  endIso: string,
+  playbackUri?: string
+): string {
+  const encodedUser = encodeURIComponent(config.user);
+  const encodedPass = encodeURIComponent(config.pass);
+  const rtspPort = process.env.CCTV_RTSP_PORT || '554';
+
+  if (playbackUri && playbackUri.startsWith('rtsp://')) {
+    try {
+      const parsed = new URL(playbackUri);
+      parsed.username = config.user;
+      parsed.password = config.pass;
+      // Always route RTSP through the configured public DVR host (NVR often returns internal LAN IP like 10.x.x.x)
+      parsed.hostname = config.host;
+      if (!parsed.port) {
+        parsed.port = rtspPort;
+      }
+      return parsed.toString();
+    } catch {
+      // Fall through to constructed URL
+    }
+  }
+
+  const trackId = channelId * 100 + 1;
+  const startCompact = toCompactHikvisionTime(startIso);
+  const endCompact = toCompactHikvisionTime(endIso);
+  return `rtsp://${encodedUser}:${encodedPass}@${config.host}:${rtspPort}/Streaming/tracks/${trackId}?starttime=${startCompact}&endtime=${endCompact}`;
+}
+
+export function buildHikvisionLiveRtspUrl(
+  config: DvrConnectionConfig,
+  channelId: number,
+  hd: boolean = false
+): string {
+  const encodedUser = encodeURIComponent(config.user);
+  const encodedPass = encodeURIComponent(config.pass);
+  const rtspPort = process.env.CCTV_RTSP_PORT || '554';
+  const streamCode = hd ? 1 : 2;
+  const streamId = channelId * 100 + streamCode;
+  return `rtsp://${encodedUser}:${encodedPass}@${config.host}:${rtspPort}/Streaming/Channels/${streamId}`;
+}
+
+export async function getDvrMonthlyRecordingDays(
+  propertyId: number | string | undefined,
+  channelId: number,
+  year: number,
+  month: number
+): Promise<{ recordedDays: number[]; notConfigured?: boolean }> {
+  const config = await getDvrConfigForProperty(propertyId);
+  if (!config) {
+    return { recordedDays: [], notConfigured: true };
+  }
+
+  const trackId = channelId * 100 + 1;
+  const xmlBody = `<?xml version="1.0" encoding="utf-8"?>
+<trackDailyParam>
+  <year>${year}</year>
+  <monthOfYear>${month}</monthOfYear>
+</trackDailyParam>`;
+
+  try {
+    const res = await fetchHikvisionIsapi(
+      `/ISAPI/ContentMgmt/record/tracks/${trackId}/dailyDistribution`,
+      config,
+      7000,
+      {
+        method: 'POST',
+        body: xmlBody,
+        contentType: 'application/xml',
+      }
+    );
+
+    if (!res.ok) return { recordedDays: [] };
+    const xml = await res.text();
+    const dayBlocks = xml.match(/<day>[\s\S]*?<\/day>/gi) || [];
+    const recordedDays: number[] = [];
+    for (const block of dayBlocks) {
+      const hasRec = extractXmlTag(block, 'record').toLowerCase() === 'true';
+      const dayNum = parseInt(extractXmlTag(block, 'dayOfMonth'), 10);
+      if (hasRec && !isNaN(dayNum)) {
+        recordedDays.push(dayNum);
+      }
+    }
+    return { recordedDays };
+  } catch {
+    return { recordedDays: [] };
+  }
 }

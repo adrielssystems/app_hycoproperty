@@ -234,6 +234,7 @@ export default function DashboardPage() {
             <PropertiesView
               properties={properties}
               units={units}
+              tenants={tenants}
               currentFilter={currentFilter}
               companyFilter={companyFilter}
               searchQuery={searchQuery}

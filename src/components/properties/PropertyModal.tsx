@@ -149,7 +149,7 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
           ? (language === 'en' ? 'Edit Property & Media' : 'Editar Propiedad y Multimedia')
           : (language === 'en' ? 'Register New Property' : 'Registrar Nueva Propiedad')
       }
-      maxWidth="3xl"
+      maxWidth="5xl"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {errorMessage && (
@@ -158,9 +158,9 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: Property Details */}
-          <div className="lg:col-span-7 space-y-4">
+          <div className="lg:col-span-4 space-y-4">
             {/* Property Name (Full Width) */}
             <Input
               label={language === 'en' ? 'Property Name' : 'Nombre de la Propiedad'}
@@ -234,8 +234,8 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
             </div>
           </div>
 
-          {/* Right Column: Integrated Image & Video Processor */}
-          <div className="lg:col-span-5">
+          {/* Right Column: Integrated Image & Video Studio */}
+          <div className="lg:col-span-8">
             <label className="block text-xs font-semibold text-[#F3D270] mb-2 flex items-center gap-1.5">
               <Building2 size={14} />
               <span>{language === 'en' ? 'Property Media' : 'Multimedia de la Propiedad'}</span>
@@ -243,9 +243,9 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
 
             <MediaUploadProcessor
               key={`${propertyToEdit?.id ?? 'new'}-${isOpen ? 'open' : 'closed'}`}
-              initialImageUrl={imageUrl}
-              initialVideoUrl={videoUrl}
-              initialGallery={mediaGallery}
+              initialImageUrl={propertyToEdit?.image_url ?? null}
+              initialVideoUrl={propertyToEdit?.video_url ?? null}
+              initialGallery={propertyToEdit?.media_gallery}
               onImageChange={setImageUrl}
               onVideoChange={setVideoUrl}
               onGalleryChange={setMediaGallery}

@@ -34,6 +34,12 @@ interface Tenant {
   property_name: string;
   property_address?: string;
   suite_number: string;
+  suite_assignments?: Array<{
+    property_id?: number | null;
+    property_name?: string;
+    unit_id?: number | null;
+    suite_number?: string;
+  }> | null;
   monthly_rent: number | string;
   cam_fee?: number | string;
   lease_start: string;
@@ -221,8 +227,8 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-white/[0.06] bg-white/[0.02] text-[11px] font-semibold text-white/50 uppercase tracking-wider">
-                <th className="py-4 px-6">{language === 'en' ? 'Tenant / Company' : 'Inquilino / Empresa'}</th>
                 <th className="py-4 px-6">{language === 'en' ? 'Property & Suite' : 'Propiedad y Suite'}</th>
+                <th className="py-4 px-6">{language === 'en' ? 'Tenant / Company' : 'Inquilino / Empresa'}</th>
                 <th className="py-4 px-6">{language === 'en' ? 'Contact Info' : 'Contacto'}</th>
                 <th className="py-4 px-6">{language === 'en' ? 'Monthly Rent' : 'Renta Mensual'}</th>
                 <th className="py-4 px-6">{language === 'en' ? 'Lease Info' : 'Info del Contrato'}</th>
@@ -233,6 +239,37 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
             <tbody className="divide-y divide-white/[0.05] text-xs">
               {filteredTenants.map((item) => (
                 <tr key={item.id} className="hover:bg-white/[0.02] transition-colors group">
+                  {/* Property, Address & Suite */}
+                  <td className="py-4 px-6">
+                    <div className="flex items-center gap-2">
+                      <Building2 size={14} className="text-[#D4AF37] shrink-0" />
+                      <span className="font-medium text-white">{item.property_name}</span>
+                    </div>
+                    {item.property_address && (
+                      <div className="flex items-center gap-1 text-[10px] text-white/50 mt-0.5">
+                        <MapPin size={10} className="text-white/40 shrink-0" />
+                        <span>{item.property_address}</span>
+                      </div>
+                    )}
+                    {Array.isArray(item.suite_assignments) && item.suite_assignments.length > 1 ? (
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {item.suite_assignments.map((a, idx) => (
+                          <span
+                            key={idx}
+                            className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/[0.06] text-white/80 border border-white/[0.08]"
+                          >
+                            {a.property_name ? `${a.property_name} · ` : ''}
+                            {a.suite_number}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="inline-block mt-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/[0.06] text-white/70">
+                        {item.suite_number}
+                      </span>
+                    )}
+                  </td>
+
                   {/* Tenant & Company */}
                   <td className="py-4 px-6">
                     <div className="flex items-center gap-3">
@@ -246,23 +283,6 @@ export const TenantsView: React.FC<TenantsViewProps> = ({
                         <div className="text-[11px] text-white/50 font-medium">{item.company}</div>
                       </div>
                     </div>
-                  </td>
-
-                  {/* Property, Address & Suite */}
-                  <td className="py-4 px-6">
-                    <div className="flex items-center gap-2">
-                      <Building2 size={14} className="text-[#D4AF37] shrink-0" />
-                      <span className="font-medium text-white">{item.property_name}</span>
-                    </div>
-                    {item.property_address && (
-                      <div className="flex items-center gap-1 text-[10px] text-white/50 mt-0.5">
-                        <MapPin size={10} className="text-white/40 shrink-0" />
-                        <span>{item.property_address}</span>
-                      </div>
-                    )}
-                    <span className="inline-block mt-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/[0.06] text-white/70">
-                      {item.suite_number}
-                    </span>
                   </td>
 
                   {/* Contact Info */}

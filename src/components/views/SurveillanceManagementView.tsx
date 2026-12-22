@@ -20,12 +20,14 @@ import {
   LayoutGrid,
   ChevronLeft,
   ChevronRight,
+  History,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { useToast } from '@/context/ToastContext';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { CctvPlaybackModal } from '@/components/cctv/CctvPlaybackModal';
 
 interface PropertyItem {
   id: number;
@@ -47,6 +49,84 @@ interface DvrDevice {
   serialNumber: string;
   firmwareVersion: string;
 }
+
+const LiveGridSnapshotImg: React.FC<{
+  propertyId: string;
+  channelId: number;
+  alt: string;
+  className: string;
+  streamKey: number;
+  paused?: boolean;
+}> = ({ propertyId, channelId, alt, className, streamKey, paused = false }) => {
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    if (paused) return;
+    let active = true;
+    const timer = setInterval(() => {
+      if (active) setTick((t) => t + 1);
+    }, 1500);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [propertyId, channelId, streamKey, paused]);
+
+  return (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src={`/api/cctv/snapshot?propertyId=${encodeURIComponent(propertyId)}&channel=${channelId}&hd=0&t=${streamKey}-${tick}`}
+      alt={alt}
+      className={className}
+    />
+  );
+};
+
+const LiveRtspVideo: React.FC<{
+  propertyId: string;
+  channelId: number;
+  hd: boolean;
+  alt: string;
+  className: string;
+  streamKey: number;
+}> = ({ propertyId, channelId, hd, alt, className, streamKey }) => {
+  const [ready, setReady] = useState(false);
+  const [fallbackSnapshot, setFallbackSnapshot] = useState(false);
+
+  if (fallbackSnapshot) {
+    return (
+      <LiveGridSnapshotImg
+        propertyId={propertyId}
+        channelId={channelId}
+        alt={alt}
+        className={className}
+        streamKey={streamKey}
+      />
+    );
+  }
+
+  return (
+    <div className="relative w-full h-full flex items-center justify-center bg-black">
+      {!ready && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-white/50 text-[10px] font-mono pointer-events-none z-10">
+          <RefreshCw size={16} className="animate-spin text-[#F3D270]" />
+          <span>RTSP...</span>
+        </div>
+      )}
+      <video
+        key={`${propertyId}-${channelId}-${hd ? 1 : 0}-${streamKey}`}
+        src={`/api/cctv/live?propertyId=${encodeURIComponent(propertyId)}&channel=${channelId}&hd=${hd ? 1 : 0}&t=${streamKey}`}
+        autoPlay
+        muted
+        playsInline
+        onCanPlay={() => setReady(true)}
+        onPlaying={() => setReady(true)}
+        onError={() => setFallbackSnapshot(true)}
+        className={className}
+      />
+    </div>
+  );
+};
 
 interface DvrConfigRecord {
   id: number;
@@ -95,7 +175,7 @@ export const SurveillanceManagementView: React.FC<SurveillanceManagementViewProp
   const [device, setDevice] = useState<DvrDevice | null>(null);
   const [channels, setChannels] = useState<DvrChannel[]>([]);
   const [selectedChannelId, setSelectedChannelId] = useState<number>(1);
-  const [gridLayout, setGridLayout] = useState<GridLayoutMode>('3x3');
+  const [gridLayout, setGridLayout] = useState<GridLayoutMode>('2x2');
   const [gridPage, setGridPage] = useState<number>(0);
 
   const [isNightVision, setIsNightVision] = useState(false);
@@ -117,6 +197,16 @@ export const SurveillanceManagementView: React.FC<SurveillanceManagementViewProp
   });
   const [isTestingDvr, setIsTestingDvr] = useState(false);
   const [isSavingDvr, setIsSavingDvr] = useState(false);
+  const [playbackChannel, setPlaybackChannel] = useState<DvrChannel | null>(null);
+  const [isTabVisible, setIsTabVisible] = useState(true);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      setIsTabVisible(!document.hidden);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
 
   const isTargetAvailable = useMemo(() => {
     if (selectedTarget === 'test') return true;
@@ -471,12 +561,6 @@ export const SurveillanceManagementView: React.FC<SurveillanceManagementViewProp
     );
   };
 
-  const getStreamUrl = (channelId: number, isSingleMode: boolean) => {
-    const hdParam = isSingleMode && isHdStream ? '1' : '0';
-    const fpsParam = isSingleMode ? '5' : '2';
-    return `/api/cctv/stream?propertyId=${selectedTarget}&channel=${channelId}&hd=${hdParam}&fps=${fpsParam}&t=${streamKey}`;
-  };
-
   const gridColsClass =
     gridLayout === '1x1'
       ? 'grid-cols-1'
@@ -656,6 +740,8 @@ export const SurveillanceManagementView: React.FC<SurveillanceManagementViewProp
                 {visibleGridChannels.map((ch) => {
                   const isSingle = gridLayout === '1x1';
                   const isFocused = ch.id === selectedChannel.id;
+                  const isPaused = Boolean(playbackChannel) || !isTabVisible;
+                  const useRtspVideo = isSingle || gridLayout === '2x2';
 
                   return (
                     <div
@@ -679,25 +765,62 @@ export const SurveillanceManagementView: React.FC<SurveillanceManagementViewProp
                           : 'Doble clic para ampliar cámara'
                       }
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={getStreamUrl(ch.id, isSingle)}
-                        alt={ch.name}
-                        onError={() => {
-                          if (isSingle) setStreamError(true);
-                        }}
-                        className={`w-full h-full object-contain transition-all duration-300 ${
-                          isNightVision ? 'grayscale contrast-125 brightness-95' : ''
-                        }`}
-                      />
+                      {isPaused ? (
+                        <div className="flex flex-col items-center justify-center text-white/40 text-[10px] font-mono gap-1 p-2 text-center">
+                          <History size={16} className="text-[#F3D270]/60" />
+                          <span>
+                            {playbackChannel
+                              ? language === 'en'
+                                ? 'Paused for NVR Playback'
+                                : 'Pausado en Historial'
+                              : language === 'en'
+                              ? 'Paused (Tab Inactive)'
+                              : 'Pausado (Pestaña Inactiva)'}
+                          </span>
+                        </div>
+                      ) : useRtspVideo ? (
+                        <LiveRtspVideo
+                          propertyId={selectedTarget}
+                          channelId={ch.id}
+                          hd={isSingle ? isHdStream : false}
+                          alt={ch.name}
+                          streamKey={streamKey}
+                          className={`w-full h-full object-contain transition-all duration-300 ${
+                            isNightVision ? 'grayscale contrast-125 brightness-95' : ''
+                          }`}
+                        />
+                      ) : (
+                        <LiveGridSnapshotImg
+                          propertyId={selectedTarget}
+                          channelId={ch.id}
+                          alt={ch.name}
+                          streamKey={streamKey}
+                          paused={isPaused}
+                          className={`w-full h-full object-contain transition-all duration-300 ${
+                            isNightVision ? 'grayscale contrast-125 brightness-95' : ''
+                          }`}
+                        />
+                      )}
 
                       {/* Subtle Corner Label */}
                       <div className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded bg-black/75 text-white font-mono text-[10px] font-bold pointer-events-none">
                         CH {ch.id < 10 ? `0${ch.id}` : ch.id}
                       </div>
 
-                      <div className="absolute top-1.5 right-1.5 flex items-center gap-1 pointer-events-none">
-                        <span className="px-1.5 py-0.5 rounded bg-rose-600/90 text-white font-mono font-bold text-[9px] flex items-center gap-1">
+                      <div className="absolute top-1.5 right-1.5 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPlaybackChannel(ch);
+                          }}
+                          title={language === 'en' ? 'Recording History / Playback' : 'Historial de Grabaciones'}
+                          className="px-2 py-0.5 rounded bg-black/80 hover:bg-[#D4AF37] text-[#F3D270] hover:text-[#070D18] border border-[#D4AF37]/40 font-mono font-bold text-[9px] flex items-center gap-1 transition-colors cursor-pointer"
+                        >
+                          <History size={10} />
+                          <span>{language === 'en' ? 'History' : 'Historial'}</span>
+                        </button>
+                        <span className="px-1.5 py-0.5 rounded bg-rose-600/90 text-white font-mono font-bold text-[9px] flex items-center gap-1 pointer-events-none">
                           <span className="w-1 h-1 rounded-full bg-white animate-pulse" />
                           LIVE
                         </span>
@@ -798,6 +921,13 @@ export const SurveillanceManagementView: React.FC<SurveillanceManagementViewProp
                 >
                   <Eye className="w-3.5 h-3.5" />
                   <span>{language === 'en' ? 'Night IR' : 'Visión IR'}</span>
+                </button>
+                <button
+                  onClick={() => setPlaybackChannel(selectedChannel)}
+                  className="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-[#D4AF37]/20 text-[#F3D270] border border-[#D4AF37]/30 text-[11px] font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                >
+                  <History className="w-3.5 h-3.5" />
+                  <span>{language === 'en' ? 'Playback / History' : 'Historial NVR'}</span>
                 </button>
                 <button
                   onClick={handleSnapshot}
@@ -1029,6 +1159,15 @@ export const SurveillanceManagementView: React.FC<SurveillanceManagementViewProp
           </form>
         </Modal>
       )}
+
+      <CctvPlaybackModal
+        isOpen={Boolean(playbackChannel)}
+        onClose={() => setPlaybackChannel(null)}
+        propertyId={selectedTarget}
+        propertyName={activeTargetName}
+        channelId={playbackChannel?.id || selectedChannel.id}
+        channelName={playbackChannel?.name || selectedChannel.name}
+      />
     </div>
   );
 };

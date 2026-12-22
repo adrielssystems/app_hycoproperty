@@ -45,10 +45,11 @@ export function proxy(request: NextRequest) {
 
     // Stricter limits for authentication routes to prevent brute force
     const isAuthRoute = pathname.startsWith('/api/auth');
-    const limit = isAuthRoute ? 10 : 120; // 10 attempts/min for auth, 120/min for general API
+    const isCctvFeed = pathname.startsWith('/api/cctv/snapshot') || pathname.startsWith('/api/cctv/stream');
+    const limit = isAuthRoute ? 10 : isCctvFeed ? 1200 : 180;
     const windowMs = 60 * 1000;
 
-    const rateLimitResult = rateLimit(`${clientIp}:${isAuthRoute ? 'auth' : 'api'}`, {
+    const rateLimitResult = rateLimit(`${clientIp}:${isAuthRoute ? 'auth' : isCctvFeed ? 'cctv' : 'api'}`, {
       limit,
       windowMs,
     });

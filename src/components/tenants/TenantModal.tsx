@@ -13,6 +13,8 @@ import {
   Phone,
   Briefcase,
   Hash,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { useLanguage } from '@/context/LanguageContext';
@@ -32,6 +34,20 @@ interface UnitOption {
   rent_price?: number | string;
 }
 
+interface SuiteAssignmentRow {
+  rowKey: string;
+  property_id: string;
+  unit_id: string;
+  suite_number: string;
+}
+
+interface RawSuiteAssignment {
+  property_id?: number | null;
+  property_name?: string;
+  unit_id?: number | null;
+  suite_number?: string;
+}
+
 interface TenantRecord {
   id?: number;
   name?: string;
@@ -41,6 +57,7 @@ interface TenantRecord {
   property_id?: number | null;
   property_name?: string;
   suite_number?: string;
+  suite_assignments?: RawSuiteAssignment[] | null;
   monthly_rent?: number | string;
   cam_fee?: number | string;
   cam_monthly?: number | string;
@@ -70,7 +87,7 @@ const toDateInput = (val: string | null | undefined) => {
   return String(val).slice(0, 10);
 };
 
-const TenantModalForm: React.FC<Omit<TenantModalProps, 'isOpen'>> = ({
+const TenantModalForm: React.FC<Omit<TenantModalProps, 'isOpen' | 'onClose'> & { onClose: () => void }> = ({
   onClose,
   onSuccess,
   properties,
@@ -81,23 +98,55 @@ const TenantModalForm: React.FC<Omit<TenantModalProps, 'isOpen'>> = ({
   const { success: toastSuccess, error: toastError } = useToast();
 
   const isEditing = Boolean(tenantToEdit?.id);
-  const initialPropId = useMemo(() => {
+
+  const initialAssignments = useMemo<SuiteAssignmentRow[]>(() => {
+    if (
+      tenantToEdit &&
+      Array.isArray(tenantToEdit.suite_assignments) &&
+      tenantToEdit.suite_assignments.length > 0
+    ) {
+      return tenantToEdit.suite_assignments.map((a, idx) => {
+        const matchedProp = properties.find(
+          (p) => p.id === a.property_id || (a.property_name && p.name === a.property_name)
+        );
+        return {
+          rowKey: `init-${idx}`,
+          property_id: matchedProp ? String(matchedProp.id) : a.property_id ? String(a.property_id) : '',
+          unit_id: a.unit_id ? String(a.unit_id) : '',
+          suite_number: a.suite_number || '',
+        };
+      });
+    }
+
     if (tenantToEdit) {
-      const matched = properties.find(
+      const matchedProp = properties.find(
         (p) => p.id === tenantToEdit.property_id || p.name === tenantToEdit.property_name
       );
-      return matched ? String(matched.id) : '';
+      return [
+        {
+          rowKey: 'init-0',
+          property_id: matchedProp ? String(matchedProp.id) : '',
+          unit_id: '',
+          suite_number: tenantToEdit.suite_number || '',
+        },
+      ];
     }
-    return properties.length > 0 ? String(properties[0].id) : '';
+
+    return [
+      {
+        rowKey: 'new-0',
+        property_id: properties.length > 0 ? String(properties[0].id) : '',
+        unit_id: '',
+        suite_number: '',
+      },
+    ];
   }, [tenantToEdit, properties]);
 
   const [name, setName] = useState(tenantToEdit?.name || '');
   const [company, setCompany] = useState(tenantToEdit?.company || '');
   const [email, setEmail] = useState(tenantToEdit?.email || '');
   const [phone, setPhone] = useState(tenantToEdit?.phone || '');
-  const [propertyId, setPropertyId] = useState<string>(initialPropId);
-  const [selectedUnitId, setSelectedUnitId] = useState<string>('');
-  const [suiteNumber, setSuiteNumber] = useState(tenantToEdit?.suite_number || '');
+  const [assignments, setAssignments] = useState<SuiteAssignmentRow[]>(initialAssignments);
   const [monthlyRent, setMonthlyRent] = useState(
     tenantToEdit?.monthly_rent != null ? String(tenantToEdit.monthly_rent) : ''
   );
@@ -129,21 +178,55 @@ const TenantModalForm: React.FC<Omit<TenantModalProps, 'isOpen'>> = ({
   const [qboCustomerId, setQboCustomerId] = useState(tenantToEdit?.qbo_customer_id || '');
   const [isSaving, setIsSaving] = useState(false);
 
-  const propertyUnits = useMemo(() => {
-    if (!propertyId) return [];
-    return units.filter((u) => String(u.property_id) === String(propertyId));
-  }, [units, propertyId]);
+  const handleAddSuiteRow = () => {
+    const lastPropId =
+      assignments[assignments.length - 1]?.property_id ||
+      (properties.length > 0 ? String(properties[0].id) : '');
+    setAssignments((prev) => [
+      ...prev,
+      {
+        rowKey: `row-${Date.now()}-${prev.length}`,
+        property_id: lastPropId,
+        unit_id: '',
+        suite_number: '',
+      },
+    ]);
+  };
 
-  const handleSelectUnit = (unitIdVal: string) => {
-    setSelectedUnitId(unitIdVal);
-    if (!unitIdVal) return;
+  const handleRemoveSuiteRow = (rowKey: string) => {
+    setAssignments((prev) => (prev.length > 1 ? prev.filter((r) => r.rowKey !== rowKey) : prev));
+  };
+
+  const handleRowPropertyChange = (rowKey: string, propIdVal: string) => {
+    setAssignments((prev) =>
+      prev.map((r) =>
+        r.rowKey === rowKey ? { ...r, property_id: propIdVal, unit_id: '' } : r
+      )
+    );
+  };
+
+  const handleRowUnitChange = (rowKey: string, unitIdVal: string) => {
     const u = units.find((item) => String(item.id) === unitIdVal);
-    if (u) {
-      setSuiteNumber(u.unit_number || '');
-      if (!monthlyRent && u.rent_price) {
-        setMonthlyRent(String(u.rent_price));
-      }
+    setAssignments((prev) =>
+      prev.map((r) =>
+        r.rowKey === rowKey
+          ? {
+              ...r,
+              unit_id: unitIdVal,
+              suite_number: u ? u.unit_number : r.suite_number,
+            }
+          : r
+      )
+    );
+    if (u && u.rent_price && !monthlyRent) {
+      setMonthlyRent(String(u.rent_price));
     }
+  };
+
+  const handleRowSuiteTextChange = (rowKey: string, val: string) => {
+    setAssignments((prev) =>
+      prev.map((r) => (r.rowKey === rowKey ? { ...r, suite_number: val } : r))
+    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -158,17 +241,30 @@ const TenantModalForm: React.FC<Omit<TenantModalProps, 'isOpen'>> = ({
 
     setIsSaving(true);
     try {
-      const selectedProp = properties.find((p) => String(p.id) === String(propertyId));
+      const normalizedAssignments = assignments
+        .map((r) => {
+          const prop = properties.find((p) => String(p.id) === String(r.property_id));
+          return {
+            property_id: r.property_id ? Number(r.property_id) : null,
+            property_name: prop?.name || tenantToEdit?.property_name || '',
+            unit_id: r.unit_id ? Number(r.unit_id) : null,
+            suite_number: r.suite_number.trim(),
+          };
+        })
+        .filter((a) => a.property_id !== null || a.property_name !== '' || a.suite_number !== '');
+
+      const primary = normalizedAssignments[0];
       const payload = {
         ...(isEditing && tenantToEdit?.id ? { id: tenantToEdit.id } : {}),
         name: name.trim(),
         company: company.trim(),
         email: email.trim(),
         phone: phone.trim(),
-        property_id: propertyId ? Number(propertyId) : null,
-        property_name: selectedProp?.name || tenantToEdit?.property_name || '',
-        unit_id: selectedUnitId ? Number(selectedUnitId) : null,
-        suite_number: suiteNumber.trim(),
+        property_id: primary?.property_id ?? null,
+        property_name: primary?.property_name || '',
+        unit_id: primary?.unit_id ?? null,
+        suite_number: primary?.suite_number || '',
+        suite_assignments: normalizedAssignments,
         monthly_rent: Number(monthlyRent) || 0,
         cam_monthly: Number(camMonthly) || 0,
         security_deposit: Number(securityDeposit) || 0,
@@ -288,75 +384,111 @@ const TenantModalForm: React.FC<Omit<TenantModalProps, 'isOpen'>> = ({
         </div>
       </div>
 
-      {/* Section 2: Property & Suite */}
+      {/* Section 2: Multi-Property & Multi-Suite Assignment */}
       <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.06] space-y-3">
-        <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#F3D270] flex items-center gap-1.5">
-          <Building2 size={13} />
-          {language === 'en' ? 'Property & Suite Assignment' : 'Propiedad y Suite Asignada'}
-        </h4>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label className="block text-[10px] font-semibold uppercase tracking-wider text-white/60 mb-1">
-              {language === 'en' ? 'Property / Entity' : 'Propiedad / Entidad'}
-            </label>
-            <select
-              value={propertyId}
-              onChange={(e) => {
-                setPropertyId(e.target.value);
-                setSelectedUnitId('');
-              }}
-              className="w-full px-3 py-2 rounded-xl glass-input text-xs text-white bg-[#0B1526]"
-            >
-              <option value="" className="bg-[#0B1526]">
-                {language === 'en' ? '-- Select Property --' : '-- Seleccionar Propiedad --'}
-              </option>
-              {properties.map((p) => (
-                <option key={p.id} value={String(p.id)} className="bg-[#0B1526]">
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#F3D270] flex items-center gap-1.5">
+            <Building2 size={13} />
+            {language === 'en'
+              ? `Properties & Suites Assigned (${assignments.length})`
+              : `Propiedades y Suites Asignadas (${assignments.length})`}
+          </h4>
+          <button
+            type="button"
+            onClick={handleAddSuiteRow}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#D4AF37]/15 hover:bg-[#D4AF37]/25 border border-[#D4AF37]/30 text-[11px] font-bold text-[#F3D270] transition-colors cursor-pointer"
+          >
+            <Plus size={12} />
+            <span>{language === 'en' ? 'Add Suite' : 'Agregar Suite'}</span>
+          </button>
+        </div>
 
-          <div>
-            <label className="block text-[10px] font-semibold uppercase tracking-wider text-white/60 mb-1">
-              {language === 'en' ? 'Registered Suite (Optional)' : 'Suite Registrada (Opcional)'}
-            </label>
-            <select
-              value={selectedUnitId}
-              onChange={(e) => handleSelectUnit(e.target.value)}
-              disabled={propertyUnits.length === 0}
-              className="w-full px-3 py-2 rounded-xl glass-input text-xs text-white bg-[#0B1526] disabled:opacity-50"
-            >
-              <option value="" className="bg-[#0B1526]">
-                {propertyUnits.length === 0
-                  ? language === 'en'
-                    ? 'No suites registered yet'
-                    : 'Sin suites registradas'
-                  : language === 'en'
-                  ? '-- Select Suite --'
-                  : '-- Seleccionar Suite --'}
-              </option>
-              {propertyUnits.map((u) => (
-                <option key={u.id} value={String(u.id)} className="bg-[#0B1526]">
-                  {u.unit_number} ({u.status}) — {u.area_sqft} SqFt
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="space-y-2.5 max-h-44 overflow-y-auto pr-1 scrollbar-thin">
+          {assignments.map((row) => {
+            const rowUnits = row.property_id
+              ? units.filter((u) => String(u.property_id) === String(row.property_id))
+              : [];
 
-          <div>
-            <label className="block text-[10px] font-semibold uppercase tracking-wider text-white/60 mb-1">
-              {language === 'en' ? 'Suite / Unit Number' : 'Número de Suite / Unidad'}
-            </label>
-            <input
-              type="text"
-              value={suiteNumber}
-              onChange={(e) => setSuiteNumber(e.target.value)}
-              placeholder="e.g. Suite 100 / Bay A"
-              className="w-full px-3 py-2 rounded-xl glass-input text-xs text-white placeholder-white/30"
-            />
-          </div>
+            return (
+              <div
+                key={row.rowKey}
+                className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.05]"
+              >
+                <div className="sm:col-span-4">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-white/55 mb-1">
+                    {language === 'en' ? 'Property / Entity' : 'Propiedad / Entidad'}
+                  </label>
+                  <select
+                    value={row.property_id}
+                    onChange={(e) => handleRowPropertyChange(row.rowKey, e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl glass-input text-xs text-white bg-[#0B1526]"
+                  >
+                    <option value="" className="bg-[#0B1526]">
+                      {language === 'en' ? '-- Select Property --' : '-- Seleccionar Propiedad --'}
+                    </option>
+                    {properties.map((p) => (
+                      <option key={p.id} value={String(p.id)} className="bg-[#0B1526]">
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-4">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-white/55 mb-1">
+                    {language === 'en' ? 'Registered Suite (Optional)' : 'Suite Registrada (Opcional)'}
+                  </label>
+                  <select
+                    value={row.unit_id}
+                    onChange={(e) => handleRowUnitChange(row.rowKey, e.target.value)}
+                    disabled={rowUnits.length === 0}
+                    className="w-full px-3 py-2 rounded-xl glass-input text-xs text-white bg-[#0B1526] disabled:opacity-50"
+                  >
+                    <option value="" className="bg-[#0B1526]">
+                      {rowUnits.length === 0
+                        ? language === 'en'
+                          ? 'No suites registered'
+                          : 'Sin suites registradas'
+                        : language === 'en'
+                        ? '-- Select Suite --'
+                        : '-- Seleccionar Suite --'}
+                    </option>
+                    {rowUnits.map((u) => (
+                      <option key={u.id} value={String(u.id)} className="bg-[#0B1526]">
+                        {u.unit_number} ({u.status}) — {u.area_sqft} SqFt
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className={assignments.length > 1 ? 'sm:col-span-3' : 'sm:col-span-4'}>
+                  <label className="block text-[10px] font-semibold uppercase tracking-wider text-white/55 mb-1">
+                    {language === 'en' ? 'Suite / Unit #' : 'Suite / Unidad'}
+                  </label>
+                  <input
+                    type="text"
+                    value={row.suite_number}
+                    onChange={(e) => handleRowSuiteTextChange(row.rowKey, e.target.value)}
+                    placeholder="e.g. Suite A"
+                    className="w-full px-3 py-2 rounded-xl glass-input text-xs text-white placeholder-white/30"
+                  />
+                </div>
+
+                {assignments.length > 1 && (
+                  <div className="sm:col-span-1 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveSuiteRow(row.rowKey)}
+                      title={language === 'en' ? 'Remove Suite' : 'Quitar Suite'}
+                      className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition-colors cursor-pointer"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -592,8 +724,8 @@ export const TenantModal: React.FC<TenantModalProps> = ({
       }
       subtitle={
         language === 'en'
-          ? 'Onboard tenant profile, property/suite assignment, rent schedule & COI compliance.'
-          : 'Registra el perfil del inquilino, propiedad/suite asignada, renta y vigencia de seguro (COI).'
+          ? 'Onboard tenant profile, assign one or multiple suites across properties, rent schedule & COI.'
+          : 'Registra el perfil del inquilino, asigna una o múltiples suites en distintas propiedades, renta y COI.'
       }
     >
       {isOpen && (

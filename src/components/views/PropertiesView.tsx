@@ -40,9 +40,50 @@ interface UnitRecord extends UnitData {
   property_name?: string;
 }
 
+interface TenantAssignmentRef {
+  property_id?: number | null;
+  property_name?: string;
+  unit_id?: number | null;
+  suite_number?: string;
+}
+
+interface TenantSummary {
+  id: number;
+  name: string;
+  company?: string;
+  property_id?: number | null;
+  property_name?: string;
+  suite_number?: string;
+  suite_assignments?: TenantAssignmentRef[] | null;
+}
+
+const tenantMatchesUnit = (t: TenantSummary, unit: UnitRecord): boolean => {
+  const unitNum = (unit.unit_number || '').trim().toLowerCase();
+  if (Array.isArray(t.suite_assignments) && t.suite_assignments.length > 0) {
+    return t.suite_assignments.some((a) => {
+      const sameProp =
+        a.property_id === unit.property_id ||
+        (a.property_name &&
+          unit.property_name &&
+          a.property_name.toLowerCase() === unit.property_name.toLowerCase());
+      const sameUnit =
+        a.unit_id === unit.id ||
+        (a.suite_number || '').trim().toLowerCase() === unitNum;
+      return Boolean(sameProp && sameUnit);
+    });
+  }
+  const sameProp =
+    t.property_id === unit.property_id ||
+    (t.property_name &&
+      unit.property_name &&
+      t.property_name.toLowerCase() === unit.property_name.toLowerCase());
+  return Boolean(sameProp && (t.suite_number || '').trim().toLowerCase() === unitNum);
+};
+
 interface PropertiesViewProps {
   properties: PropertyRecord[];
   units: UnitRecord[];
+  tenants?: TenantSummary[];
   currentFilter?: string;
   companyFilter?: string;
   searchQuery?: string;
@@ -56,6 +97,7 @@ interface PropertiesViewProps {
 export const PropertiesView: React.FC<PropertiesViewProps> = ({
   properties,
   units,
+  tenants = [],
   currentFilter = 'ALL',
   companyFilter = 'ALL',
   searchQuery = '',
@@ -409,7 +451,7 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
                                     <thead>
                                       <tr className="bg-white/[0.02] border-b border-white/[0.06] text-[10px] text-white/45 uppercase tracking-wider">
                                         <th className="py-2.5 px-3">Suite</th>
-                                        <th className="py-2.5 px-3">Type</th>
+                                        <th className="py-2.5 px-3">{language === 'en' ? 'Tenant' : 'Inquilino'}</th>
                                         <th className="py-2.5 px-3">Area</th>
                                         <th className="py-2.5 px-3">Rent</th>
                                         <th className="py-2.5 px-3">Status</th>
@@ -417,12 +459,29 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
                                       </tr>
                                     </thead>
                                     <tbody className="divide-y divide-white/[0.04]">
-                                      {propUnits.map((unit) => (
+                                      {propUnits.map((unit) => {
+                                        const matchedTenant = tenants.find((t) => tenantMatchesUnit(t, unit));
+                                        return (
                                         <tr key={unit.id} className="hover:bg-white/[0.02]">
                                           <td className="py-2.5 px-3 font-bold text-white">
                                             {unit.unit_number}
                                           </td>
-                                          <td className="py-2.5 px-3 text-white/70">{unit.unit_type}</td>
+                                          <td className="py-2.5 px-3">
+                                            {matchedTenant ? (
+                                              <div>
+                                                <div className="font-semibold text-white">
+                                                  {matchedTenant.company || matchedTenant.name}
+                                                </div>
+                                                {matchedTenant.company && (
+                                                  <div className="text-[10px] text-white/50">
+                                                    {matchedTenant.name}
+                                                  </div>
+                                                )}
+                                              </div>
+                                            ) : (
+                                              <span className="text-white/35">—</span>
+                                            )}
+                                          </td>
                                           <td className="py-2.5 px-3 font-mono text-white/80">
                                             {Number(unit.area_sqft).toLocaleString()} sqft
                                           </td>
@@ -470,7 +529,8 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
                                             </div>
                                           </td>
                                         </tr>
-                                      ))}
+                                        );
+                                      })}
                                     </tbody>
                                   </table>
                                 </div>
@@ -539,7 +599,7 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
                   <tr className="border-b border-white/[0.08] text-white/40 font-semibold uppercase tracking-wider text-[10px]">
                     <th className="py-3 px-3">{language === 'en' ? 'Suite / Unit' : 'Suite / Unidad'}</th>
                     <th className="py-3 px-3">{language === 'en' ? 'Property' : 'Propiedad'}</th>
-                    <th className="py-3 px-3">{language === 'en' ? 'Space Type' : 'Tipo de Espacio'}</th>
+                    <th className="py-3 px-3">{language === 'en' ? 'Tenant' : 'Inquilino'}</th>
                     <th className="py-3 px-3">{language === 'en' ? 'Area (sqft)' : 'Área (sqft)'}</th>
                     <th className="py-3 px-3">{language === 'en' ? 'Monthly Rent' : 'Renta Mensual'}</th>
                     <th className="py-3 px-3">{language === 'en' ? 'Status' : 'Estado'}</th>
@@ -547,11 +607,26 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.04]">
-                  {filteredUnits.map((unit) => (
+                  {filteredUnits.map((unit) => {
+                    const matchedTenant = tenants.find((t) => tenantMatchesUnit(t, unit));
+                    return (
                     <tr key={unit.id} className="hover:bg-white/[0.02] transition-colors">
                       <td className="py-3 px-3 font-bold text-white">{unit.unit_number}</td>
                       <td className="py-3 px-3 text-white/80">{unit.property_name}</td>
-                      <td className="py-3 px-3 text-white/60">{unit.unit_type}</td>
+                      <td className="py-3 px-3">
+                        {matchedTenant ? (
+                          <div>
+                            <div className="font-semibold text-white">
+                              {matchedTenant.company || matchedTenant.name}
+                            </div>
+                            {matchedTenant.company && (
+                              <div className="text-[10px] text-white/50">{matchedTenant.name}</div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-white/35">—</span>
+                        )}
+                      </td>
                       <td className="py-3 px-3 text-white/80 font-medium">{unit.area_sqft} sqft</td>
                       <td className="py-3 px-3 font-bold text-[#F3D270]">
                         ${parseFloat(String(unit.rent_price)).toLocaleString('en-US', { minimumFractionDigits: 2 })}/mo
@@ -597,7 +672,8 @@ export const PropertiesView: React.FC<PropertiesViewProps> = ({
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

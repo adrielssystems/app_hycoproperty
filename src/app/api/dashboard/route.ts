@@ -46,6 +46,7 @@ export async function GET() {
     `);
 
     // Tenants (joined with properties to expose property_address & annual rent escalation)
+    await query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS suite_assignments JSONB DEFAULT '[]'::jsonb`);
     const tenants = await query(`
       SELECT
         t.id,
@@ -57,6 +58,7 @@ export async function GET() {
         t.property_name,
         p.address AS property_address,
         t.suite_number,
+        t.suite_assignments,
         t.monthly_rent,
         t.cam_monthly AS cam_fee,
         t.security_deposit,

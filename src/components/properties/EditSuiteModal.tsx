@@ -221,9 +221,9 @@ export const EditSuiteModal: React.FC<EditSuiteModalProps> = ({
             </label>
             <MediaUploadProcessor
               key={`edit-suite-${unit?.id ?? 'none'}-${isOpen ? 'open' : 'closed'}`}
-              initialImageUrl={imageUrl}
-              initialVideoUrl={videoUrl}
-              initialGallery={mediaGallery}
+              initialImageUrl={unit?.image_url ?? null}
+              initialVideoUrl={unit?.video_url ?? null}
+              initialGallery={unit?.media_gallery}
               onImageChange={setImageUrl}
               onVideoChange={setVideoUrl}
               onGalleryChange={setMediaGallery}

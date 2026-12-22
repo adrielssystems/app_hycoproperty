@@ -18,8 +18,80 @@ async function syncPropertyStats(propertyId: number) {
   );
 }
 
+interface SuiteAssignmentInput {
+  property_id?: number | null;
+  property_name?: string;
+  unit_id?: number | null;
+  suite_number?: string;
+}
+
+async function ensureTenantSchema() {
+  await query(`ALTER TABLE tenants ALTER COLUMN qbo_customer_id DROP NOT NULL`);
+  await query(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS suite_assignments JSONB DEFAULT '[]'::jsonb`);
+}
+
+async function normalizeAssignments(
+  rawAssignments: unknown,
+  fallback: SuiteAssignmentInput
+): Promise<Array<{ property_id: number | null; property_name: string; unit_id: number | null; suite_number: string }>> {
+  const list: SuiteAssignmentInput[] = Array.isArray(rawAssignments) && rawAssignments.length > 0
+    ? rawAssignments
+    : [fallback];
+
+  const propIdsToResolve = Array.from(
+    new Set(list.map((a) => (a.property_id ? Number(a.property_id) : null)).filter((id): id is number => Boolean(id)))
+  );
+  const propNameMap = new Map<number, string>();
+  if (propIdsToResolve.length > 0) {
+    const props = await query(`SELECT id, name FROM properties WHERE id = ANY($1::int[])`, [propIdsToResolve]);
+    for (const p of props) {
+      propNameMap.set(Number(p.id), String(p.name));
+    }
+  }
+
+  return list
+    .map((item) => {
+      const pid = item.property_id ? Number(item.property_id) : null;
+      const uid = item.unit_id ? Number(item.unit_id) : null;
+      const pName = String(item.property_name || (pid ? propNameMap.get(pid) || '' : '')).trim();
+      const sNum = String(item.suite_number || '').trim();
+      return {
+        property_id: pid,
+        property_name: pName,
+        unit_id: uid,
+        suite_number: sNum,
+      };
+    })
+    .filter((item) => item.property_id !== null || item.property_name !== '' || item.suite_number !== '');
+}
+
+async function markAssignedUnitsOccupied(
+  assignments: Array<{ property_id: number | null; unit_id: number | null; suite_number: string }>
+) {
+  const affectedPropIds = new Set<number>();
+  for (const a of assignments) {
+    if (a.unit_id) {
+      await query(`UPDATE units SET status = 'OCCUPIED' WHERE id = $1`, [a.unit_id]);
+      if (a.property_id) affectedPropIds.add(a.property_id);
+    } else if (a.property_id && a.suite_number) {
+      const matched = await query(
+        `UPDATE units
+         SET status = 'OCCUPIED'
+         WHERE property_id = $1 AND LOWER(unit_number) = LOWER($2)
+         RETURNING id`,
+        [a.property_id, a.suite_number]
+      );
+      if (matched.length > 0) affectedPropIds.add(a.property_id);
+    }
+  }
+  for (const pid of affectedPropIds) {
+    await syncPropertyStats(pid);
+  }
+}
+
 export async function GET() {
   try {
+    await ensureTenantSchema();
     const rows = await query(`
       SELECT
         t.*,
@@ -38,7 +110,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    await query(`ALTER TABLE tenants ALTER COLUMN qbo_customer_id DROP NOT NULL`);
+    await ensureTenantSchema();
     const body = await req.json();
     const {
       name,
@@ -49,6 +121,7 @@ export async function POST(req: Request) {
       property_name = '',
       unit_id = null,
       suite_number = '',
+      suite_assignments = [],
       monthly_rent = 0,
       cam_monthly = 0,
       security_deposit = 0,
@@ -71,29 +144,36 @@ export async function POST(req: Request) {
       );
     }
 
-    const parsedPropertyId = property_id ? Number(property_id) : null;
-    const parsedUnitId = unit_id ? Number(unit_id) : null;
+    const assignments = await normalizeAssignments(suite_assignments, {
+      property_id,
+      property_name,
+      unit_id,
+      suite_number,
+    });
 
-    let resolvedPropertyName = String(property_name || '').trim();
-    if (parsedPropertyId && !resolvedPropertyName) {
-      const propRows = await query(`SELECT name FROM properties WHERE id = $1`, [parsedPropertyId]);
-      if (propRows.length > 0) {
-        resolvedPropertyName = propRows[0].name;
-      }
-    }
+    const primaryPropertyId = assignments[0]?.property_id ?? (property_id ? Number(property_id) : null);
+    const uniquePropNames = Array.from(
+      new Set(assignments.map((a) => a.property_name).filter(Boolean))
+    );
+    const resolvedPropertyName =
+      uniquePropNames.join(' · ') || String(property_name || '').trim() || null;
+    const resolvedSuiteNumbers =
+      assignments.map((a) => a.suite_number).filter(Boolean).join(', ') ||
+      String(suite_number || '').trim() ||
+      null;
 
     const inserted = await query(
       `INSERT INTO tenants (
-        name, company, email, phone, property_id, property_name, suite_number,
+        name, company, email, phone, property_id, property_name, suite_number, suite_assignments,
         monthly_rent, cam_monthly, security_deposit, lease_start, lease_end,
         next_rent_increase_date, rent_increase_pct, coi_expiration_date, coi_insurer,
         move_in_date, lease_status, qbo_customer_id, status
       )
       VALUES (
-        $1, $2, $3, $4, $5, $6, $7,
-        $8, $9, $10, $11, $12,
-        $13, $14, $15, $16,
-        $17, $18, $19, $20
+        $1, $2, $3, $4, $5, $6, $7, $8::jsonb,
+        $9, $10, $11, $12, $13,
+        $14, $15, $16, $17,
+        $18, $19, $20, $21
       )
       RETURNING *`,
       [
@@ -101,9 +181,10 @@ export async function POST(req: Request) {
         String(company || '').trim() || null,
         String(email || '').trim() || null,
         String(phone || '').trim() || null,
-        parsedPropertyId,
-        resolvedPropertyName || null,
-        String(suite_number || '').trim() || null,
+        primaryPropertyId,
+        resolvedPropertyName,
+        resolvedSuiteNumbers,
+        JSON.stringify(assignments),
         Number(monthly_rent) || 0,
         Number(cam_monthly) || 0,
         Number(security_deposit) || 0,
@@ -120,27 +201,7 @@ export async function POST(req: Request) {
       ]
     );
 
-    // If linked to a specific suite/unit, mark it OCCUPIED and sync property occupancy stats
-    if (parsedUnitId) {
-      await query(
-        `UPDATE units SET status = 'OCCUPIED' WHERE id = $1`,
-        [parsedUnitId]
-      );
-      if (parsedPropertyId) {
-        await syncPropertyStats(parsedPropertyId);
-      }
-    } else if (parsedPropertyId && suite_number) {
-      const matched = await query(
-        `UPDATE units
-         SET status = 'OCCUPIED'
-         WHERE property_id = $1 AND LOWER(unit_number) = LOWER($2)
-         RETURNING id`,
-        [parsedPropertyId, String(suite_number).trim()]
-      );
-      if (matched.length > 0) {
-        await syncPropertyStats(parsedPropertyId);
-      }
-    }
+    await markAssignedUnitsOccupied(assignments);
 
     return NextResponse.json({ success: true, tenant: inserted[0] });
   } catch (error: unknown) {
@@ -152,6 +213,7 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
+    await ensureTenantSchema();
     const body = await req.json();
     const {
       id,
@@ -161,7 +223,9 @@ export async function PUT(req: Request) {
       phone = '',
       property_id = null,
       property_name = '',
+      unit_id = null,
       suite_number = '',
+      suite_assignments = [],
       monthly_rent = 0,
       cam_monthly = 0,
       security_deposit = 0,
@@ -184,14 +248,23 @@ export async function PUT(req: Request) {
       return NextResponse.json({ success: false, message: 'Tenant name is required' }, { status: 400 });
     }
 
-    const parsedPropertyId = property_id ? Number(property_id) : null;
-    let resolvedPropertyName = String(property_name || '').trim();
-    if (parsedPropertyId && !resolvedPropertyName) {
-      const propRows = await query(`SELECT name FROM properties WHERE id = $1`, [parsedPropertyId]);
-      if (propRows.length > 0) {
-        resolvedPropertyName = propRows[0].name;
-      }
-    }
+    const assignments = await normalizeAssignments(suite_assignments, {
+      property_id,
+      property_name,
+      unit_id,
+      suite_number,
+    });
+
+    const primaryPropertyId = assignments[0]?.property_id ?? (property_id ? Number(property_id) : null);
+    const uniquePropNames = Array.from(
+      new Set(assignments.map((a) => a.property_name).filter(Boolean))
+    );
+    const resolvedPropertyName =
+      uniquePropNames.join(' · ') || String(property_name || '').trim() || null;
+    const resolvedSuiteNumbers =
+      assignments.map((a) => a.suite_number).filter(Boolean).join(', ') ||
+      String(suite_number || '').trim() ||
+      null;
 
     const updated = await query(
       `UPDATE tenants
@@ -202,29 +275,31 @@ export async function PUT(req: Request) {
            property_id = $5,
            property_name = $6,
            suite_number = $7,
-           monthly_rent = $8,
-           cam_monthly = $9,
-           security_deposit = $10,
-           lease_start = $11,
-           lease_end = $12,
-           next_rent_increase_date = $13,
-           rent_increase_pct = $14,
-           coi_expiration_date = $15,
-           coi_insurer = $16,
-           move_in_date = $17,
-           lease_status = $18,
-           qbo_customer_id = $19,
-           status = $20
-       WHERE id = $21
+           suite_assignments = $8::jsonb,
+           monthly_rent = $9,
+           cam_monthly = $10,
+           security_deposit = $11,
+           lease_start = $12,
+           lease_end = $13,
+           next_rent_increase_date = $14,
+           rent_increase_pct = $15,
+           coi_expiration_date = $16,
+           coi_insurer = $17,
+           move_in_date = $18,
+           lease_status = $19,
+           qbo_customer_id = $20,
+           status = $21
+       WHERE id = $22
        RETURNING *`,
       [
         String(name).trim(),
         String(company || '').trim() || null,
         String(email || '').trim() || null,
         String(phone || '').trim() || null,
-        parsedPropertyId,
-        resolvedPropertyName || null,
-        String(suite_number || '').trim() || null,
+        primaryPropertyId,
+        resolvedPropertyName,
+        resolvedSuiteNumbers,
+        JSON.stringify(assignments),
         Number(monthly_rent) || 0,
         Number(cam_monthly) || 0,
         Number(security_deposit) || 0,
@@ -245,6 +320,8 @@ export async function PUT(req: Request) {
     if (updated.length === 0) {
       return NextResponse.json({ success: false, message: 'Tenant not found' }, { status: 404 });
     }
+
+    await markAssignedUnitsOccupied(assignments);
 
     return NextResponse.json({ success: true, tenant: updated[0] });
   } catch (error: unknown) {
