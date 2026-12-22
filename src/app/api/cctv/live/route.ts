@@ -6,7 +6,6 @@ import {
 } from '@/lib/hikvisionUtils';
 import { getFfmpegBinary } from '@/lib/mediaStorage';
 
-export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 export async function GET(req: Request) {
