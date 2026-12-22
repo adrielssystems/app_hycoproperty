@@ -60,7 +60,31 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
       setAvailableUnits(propertyToEdit.available_units || 0);
       setImageUrl(propertyToEdit.image_url || null);
       setVideoUrl(propertyToEdit.video_url || null);
-      setMediaGallery(Array.isArray(propertyToEdit.media_gallery) ? propertyToEdit.media_gallery : []);
+      const rawGallery = Array.isArray(propertyToEdit.media_gallery)
+        ? propertyToEdit.media_gallery
+        : [];
+      if (rawGallery.length > 0) {
+        setMediaGallery(rawGallery);
+      } else {
+        const synthesized: MediaGalleryItem[] = [];
+        if (propertyToEdit.image_url) {
+          synthesized.push({
+            id: 'legacy-cover-img',
+            url: propertyToEdit.image_url,
+            kind: 'image',
+            fileName: propertyToEdit.image_url.split('/').pop(),
+          });
+        }
+        if (propertyToEdit.video_url) {
+          synthesized.push({
+            id: 'legacy-cover-vid',
+            url: propertyToEdit.video_url,
+            kind: 'video',
+            fileName: propertyToEdit.video_url.split('/').pop(),
+          });
+        }
+        setMediaGallery(synthesized);
+      }
     } else {
       setName('');
       setLegalName('');
