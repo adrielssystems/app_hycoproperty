@@ -38,6 +38,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    await query(`ALTER TABLE tenants ALTER COLUMN qbo_customer_id DROP NOT NULL`);
     const body = await req.json();
     const {
       name,
@@ -122,8 +123,8 @@ export async function POST(req: Request) {
     // If linked to a specific suite/unit, mark it OCCUPIED and sync property occupancy stats
     if (parsedUnitId) {
       await query(
-        `UPDATE units SET status = 'OCCUPIED', tenant_name = $1 WHERE id = $2`,
-        [String(name).trim(), parsedUnitId]
+        `UPDATE units SET status = 'OCCUPIED' WHERE id = $1`,
+        [parsedUnitId]
       );
       if (parsedPropertyId) {
         await syncPropertyStats(parsedPropertyId);
@@ -131,10 +132,10 @@ export async function POST(req: Request) {
     } else if (parsedPropertyId && suite_number) {
       const matched = await query(
         `UPDATE units
-         SET status = 'OCCUPIED', tenant_name = $1
-         WHERE property_id = $2 AND LOWER(unit_number) = LOWER($3)
+         SET status = 'OCCUPIED'
+         WHERE property_id = $1 AND LOWER(unit_number) = LOWER($2)
          RETURNING id`,
-        [String(name).trim(), parsedPropertyId, String(suite_number).trim()]
+        [parsedPropertyId, String(suite_number).trim()]
       );
       if (matched.length > 0) {
         await syncPropertyStats(parsedPropertyId);
